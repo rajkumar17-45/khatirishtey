@@ -1,0 +1,321 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
+import '../data/onboarding_repository.dart';
+
+import '../../../app/localization/localization_extension.dart';
+import '../../../app/theme/app_colors.dart';
+import '../../../core/widgets/app_button.dart';
+
+class RegistrationFlowScreen extends StatefulWidget {
+  const RegistrationFlowScreen({super.key});
+
+  @override
+  State<RegistrationFlowScreen> createState() => _RegistrationFlowScreenState();
+}
+
+class _RegistrationFlowScreenState extends State<RegistrationFlowScreen> {
+  static const _gotras = [
+    'Gahlot',
+    'Gehlot',
+    'Rawal',
+    'Solanki',
+    'Chauhan',
+    'Parmar',
+  ];
+  final _controller = PageController();
+  int _page = 0;
+  bool _legalAccepted = false;
+  bool _gotraAccepted = false;
+  bool _introRead = false;
+  bool _termsRead = false;
+  String? _gotraOne;
+  String? _gotraTwo;
+
+  Future<void> _saveGotra() async {
+    final prefs = SharedPreferencesAsync();
+    await prefs.setBool('gotra_accepted', true);
+    await prefs.setString('gotra_one', _gotraOne ?? '');
+    await prefs.setString('gotra_two', _gotraTwo ?? '');
+    if (!mounted) return;
+    await context.read<OnboardingRepository>().saveGotraSelection([
+      _gotraOne ?? '',
+      _gotraTwo ?? '',
+    ]);
+  }
+
+  bool get _gotrasVerified =>
+      _gotraOne != null && _gotraTwo != null && _gotraOne != _gotraTwo;
+
+  void _next() {
+    if (_page < 4) {
+      setState(() => _page++);
+      _controller.animateToPage(
+        _page,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    } else {
+      context.go('/registration');
+    }
+  }
+
+  void _showRequired() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.tr('roadmap_accept_required'))),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('${context.tr('registration_process')}  ${_page + 1}/5'),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            LinearProgressIndicator(
+              value: (_page + 1) / 5,
+              minHeight: 5,
+              color: AppColors.primary,
+              backgroundColor: Theme.of(context).dividerColor,
+            ),
+            Expanded(
+              child: PageView(
+                controller: _controller,
+                physics: const NeverScrollableScrollPhysics(),
+                onPageChanged: (value) => setState(() => _page = value),
+                children: [
+                  _noticePage(),
+                  _gotraPage(),
+                  _readPage(
+                    titleKey: 'introduction_title',
+                    bodyKey: 'introduction_body',
+                    value: _introRead,
+                    checkKey: 'i_have_read_introduction',
+                    onChanged: (value) => setState(() => _introRead = value),
+                  ),
+                  _readPage(
+                    titleKey: 'terms_title',
+                    bodyKey: 'terms_body',
+                    value: _termsRead,
+                    checkKey: 'i_have_read_terms',
+                    onChanged: (value) => setState(() => _termsRead = value),
+                  ),
+                  _profilePromptPage(),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+              child: AppButton(
+                label: _page == 4
+                    ? context.tr('open_profile_registration')
+                    : context.tr('continue'),
+                onPressed: () {
+                  if ((_page == 0 && !_legalAccepted) ||
+                      (_page == 1 && (!_gotrasVerified || !_gotraAccepted)) ||
+                      (_page == 2 && !_introRead) ||
+                      (_page == 3 && !_termsRead)) {
+                    _showRequired();
+                    return;
+                  }
+                  _next();
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _noticePage() => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.family_restroom_rounded, size: 26, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                context.tr('registration_process'),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 24),
+      Text(
+        context.tr('legal_notice_title'),
+        style: Theme.of(
+          context,
+        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 10),
+      Text(
+        context.tr('legal_notice_body'),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.6),
+      ),
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _legalAccepted,
+        onChanged: (value) => setState(() => _legalAccepted = value ?? false),
+        controlAffinity: ListTileControlAffinity.leading,
+        title: Text(
+          context.tr('accept_legal_notice'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+    ],
+  );
+
+  Widget _gotraPage() => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      Text(
+        context.tr('gotra_verification'),
+        style: Theme.of(
+          context,
+        ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        context.tr('gotra_verification_text'),
+        style: Theme.of(context).textTheme.bodyMedium,
+      ),
+      const SizedBox(height: 20),
+      DropdownButtonFormField<String>(
+        initialValue: _gotraOne,
+        decoration: InputDecoration(labelText: context.tr('gotra_one')),
+        items: _gotras
+            .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+            .toList(),
+        onChanged: (value) => setState(() => _gotraOne = value),
+      ),
+      const SizedBox(height: 14),
+      DropdownButtonFormField<String>(
+        initialValue: _gotraTwo,
+        decoration: InputDecoration(labelText: context.tr('gotra_two')),
+        items: _gotras
+            .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+            .toList(),
+        onChanged: (value) => setState(() => _gotraTwo = value),
+      ),
+      const SizedBox(height: 16),
+      if (_gotraOne != null && _gotraTwo != null)
+        Card(
+          child: ListTile(
+            leading: Icon(
+              _gotrasVerified
+                  ? Icons.verified_rounded
+                  : Icons.warning_amber_rounded,
+              color: _gotrasVerified ? AppColors.success : AppColors.danger,
+            ),
+            title: Text(
+              context.tr(
+                _gotrasVerified
+                    ? 'gotra_two_selected'
+                    : 'gotra_select_two_different',
+              ),
+            ),
+          ),
+        ),
+      if (_gotrasVerified)
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _gotraAccepted,
+          onChanged: (value) async {
+            setState(() => _gotraAccepted = value ?? false);
+            if (_gotraAccepted) await _saveGotra();
+          },
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(context.tr('accept_gotra_verification')),
+        ),
+    ],
+  );
+
+  Widget _readPage({
+    required String titleKey,
+    required String bodyKey,
+    required bool value,
+    required String checkKey,
+    required ValueChanged<bool> onChanged,
+  }) => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      Text(
+        context.tr(titleKey),
+        style: Theme.of(
+          context,
+        ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 16),
+      Container(
+        constraints: const BoxConstraints(minHeight: 280),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Text(context.tr(bodyKey), style: const TextStyle(height: 1.65)),
+      ),
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        value: value,
+        onChanged: (checked) => onChanged(checked ?? false),
+        controlAffinity: ListTileControlAffinity.leading,
+        title: Text(
+          context.tr(checkKey),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+    ],
+  );
+
+  Widget _profilePromptPage() => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.assignment_outlined,
+            size: 44,
+            color: AppColors.primary,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            context.tr('profile_registration_title'),
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            context.tr('profile_registration_prompt'),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    ),
+  );
+}
