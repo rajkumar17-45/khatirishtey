@@ -7,6 +7,7 @@ import '../data/onboarding_repository.dart';
 import '../../../app/localization/localization_extension.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/premium_ui.dart';
 
 class RegistrationFlowScreen extends StatefulWidget {
   const RegistrationFlowScreen({super.key});
@@ -75,64 +76,94 @@ class _RegistrationFlowScreenState extends State<RegistrationFlowScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text('${context.tr('registration_process')}  ${_page + 1}/5'),
+        title: Text(context.tr('registration_process')),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: StatusPill(
+                label: '${_page + 1}/5',
+                icon: Icons.auto_stories_rounded,
+              ),
+            ),
+          ),
+        ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            LinearProgressIndicator(
-              value: (_page + 1) / 5,
-              minHeight: 5,
-              color: AppColors.primary,
-              backgroundColor: Theme.of(context).dividerColor,
-            ),
-            Expanded(
-              child: PageView(
-                controller: _controller,
-                physics: const NeverScrollableScrollPhysics(),
-                onPageChanged: (value) => setState(() => _page = value),
-                children: [
-                  _noticePage(),
-                  _gotraPage(),
-                  _readPage(
-                    titleKey: 'introduction_title',
-                    bodyKey: 'introduction_body',
-                    value: _introRead,
-                    checkKey: 'i_have_read_introduction',
-                    onChanged: (value) => setState(() => _introRead = value),
+      body: PremiumPage(
+        padding: EdgeInsets.zero,
+        scrollable: false,
+        body: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: (_page + 1) / 5),
+                    duration: const Duration(milliseconds: 420),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, value, _) => LinearProgressIndicator(
+                      value: value,
+                      minHeight: 7,
+                      color: scheme.primary,
+                      backgroundColor: scheme.primaryContainer.withValues(
+                        alpha: .55,
+                      ),
+                    ),
                   ),
-                  _readPage(
-                    titleKey: 'terms_title',
-                    bodyKey: 'terms_body',
-                    value: _termsRead,
-                    checkKey: 'i_have_read_terms',
-                    onChanged: (value) => setState(() => _termsRead = value),
-                  ),
-                  _profilePromptPage(),
-                ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
-              child: AppButton(
-                label: _page == 4
-                    ? context.tr('open_profile_registration')
-                    : context.tr('continue'),
-                onPressed: () {
-                  if ((_page == 0 && !_legalAccepted) ||
-                      (_page == 1 && (!_gotrasVerified || !_gotraAccepted)) ||
-                      (_page == 2 && !_introRead) ||
-                      (_page == 3 && !_termsRead)) {
-                    _showRequired();
-                    return;
-                  }
-                  _next();
-                },
+              Expanded(
+                child: PageView(
+                  controller: _controller,
+                  physics: const NeverScrollableScrollPhysics(),
+                  onPageChanged: (value) => setState(() => _page = value),
+                  children: [
+                    _noticePage(),
+                    _gotraPage(),
+                    _readPage(
+                      titleKey: 'introduction_title',
+                      bodyKey: 'introduction_body',
+                      value: _introRead,
+                      checkKey: 'i_have_read_introduction',
+                      onChanged: (value) => setState(() => _introRead = value),
+                    ),
+                    _readPage(
+                      titleKey: 'terms_title',
+                      bodyKey: 'terms_body',
+                      value: _termsRead,
+                      checkKey: 'i_have_read_terms',
+                      onChanged: (value) => setState(() => _termsRead = value),
+                    ),
+                    _profilePromptPage(),
+                  ],
+                ),
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+                child: AppButton(
+                  label: _page == 4
+                      ? context.tr('open_profile_registration')
+                      : context.tr('continue'),
+                  onPressed: () {
+                    if ((_page == 0 && !_legalAccepted) ||
+                        (_page == 1 && (!_gotrasVerified || !_gotraAccepted)) ||
+                        (_page == 2 && !_introRead) ||
+                        (_page == 3 && !_termsRead)) {
+                      _showRequired();
+                      return;
+                    }
+                    _next();
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -149,7 +180,11 @@ class _RegistrationFlowScreenState extends State<RegistrationFlowScreen> {
         ),
         child: Row(
           children: [
-            Icon(Icons.family_restroom_rounded, size: 26, color: Theme.of(context).colorScheme.primary),
+            Icon(
+              Icons.family_restroom_rounded,
+              size: 26,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

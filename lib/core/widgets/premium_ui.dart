@@ -17,16 +17,16 @@ class PremiumPage extends StatelessWidget {
     final content = Padding(padding: padding, child: body);
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            scheme.primaryContainer.withValues(alpha: .20),
-            scheme.surface,
-            scheme.secondaryContainer.withValues(alpha: .08),
-          ],
-          stops: const [0, .55, 1],
-        ),
+        // gradient: LinearGradient(
+        //   begin: Alignment.topCenter,
+        //   end: Alignment.bottomCenter,
+        //   colors: [
+        //     scheme.primaryContainer.withValues(alpha: .20),
+        //     scheme.surface,
+        //     scheme.secondaryContainer.withValues(alpha: .08),
+        //   ],
+        //   stops: const [0, .55, 1],
+        // ),
       ),
       child: scrollable
           ? SingleChildScrollView(
@@ -180,6 +180,211 @@ class _SoftEntranceState extends State<SoftEntrance>
     opacity: _opacity,
     child: SlideTransition(position: _slide, child: widget.child),
   );
+}
+
+class EditorialProfileFrame extends StatelessWidget {
+  const EditorialProfileFrame({
+    super.key,
+    required this.image,
+    required this.name,
+    required this.details,
+    this.onTap,
+    this.featured = false,
+  });
+  final Widget image;
+  final String name;
+  final String details;
+  final VoidCallback? onTap;
+  final bool featured;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: featured ? 420 : 280,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(featured ? 30 : 24),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.shadow.withValues(alpha: .16),
+              blurRadius: 30,
+              offset: const Offset(0, 16),
+            ),
+          ],
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            image,
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Color(0x18000000),
+                    Color(0xE6000000),
+                  ],
+                  stops: [0, .48, 1],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 18,
+              right: 18,
+              bottom: 18,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -.6,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class CinematicSection extends StatelessWidget {
+  const CinematicSection({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    required this.child,
+    this.action,
+  });
+  final String eyebrow;
+  final String title;
+  final Widget child;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    eyebrow.toUpperCase(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    title,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ?action,
+          ],
+        ),
+        const SizedBox(height: 13),
+        child,
+      ],
+    );
+  }
+}
+
+class LuxuryActionBar extends StatelessWidget {
+  const LuxuryActionBar({
+    super.key,
+    required this.primaryLabel,
+    required this.onPrimary,
+    this.secondaryLabel,
+    this.onSecondary,
+    this.loading = false,
+  });
+  final String primaryLabel;
+  final VoidCallback? onPrimary;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        decoration: BoxDecoration(
+          color: scheme.surface.withValues(alpha: .96),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.shadow.withValues(alpha: .14),
+              blurRadius: 24,
+              offset: const Offset(0, -8),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            if (secondaryLabel != null) ...[
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onSecondary,
+                  child: Text(secondaryLabel!),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              flex: 2,
+              child: ElevatedButton(
+                onPressed: loading ? null : onPrimary,
+                child: loading
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(primaryLabel),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class StatusPill extends StatelessWidget {

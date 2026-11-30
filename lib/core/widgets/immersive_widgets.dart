@@ -37,20 +37,20 @@ class _AuraBackgroundState extends State<AuraBackground>
       builder: (context, child) {
         final value = _controller.value;
         return Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                colors.surface,
-                colors.primaryContainer.withValues(
-                  alpha: .12 * widget.intensity,
-                ),
-                colors.surface,
-              ],
-              stops: const [0, .52, 1],
-            ),
-          ),
+          // decoration: BoxDecoration(
+          //   gradient: LinearGradient(
+          //     begin: Alignment.topLeft,
+          //     end: Alignment.bottomRight,
+          //     colors: [
+          //       colors.surface,
+          //       colors.primaryContainer.withValues(
+          //         alpha: .12 * widget.intensity,
+          //       ),
+          //       colors.surface,
+          //     ],
+          //     stops: const [0, .52, 1],
+          //   ),
+          // ),
           child: Stack(
             fit: StackFit.expand,
             children: [

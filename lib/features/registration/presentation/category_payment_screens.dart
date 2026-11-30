@@ -253,13 +253,20 @@ class _CategoryScreenState extends State<CategoryScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: selected
-                                    ? scheme.primary
-                                    : scheme.outlineVariant,
-                                width: selected ? 1.6 : 1,
-                              ),
+                              borderRadius: BorderRadius.circular(22),
+                              boxShadow: [
+                                BoxShadow(
+                                  color:
+                                      (selected
+                                              ? scheme.primary
+                                              : scheme.shadow)
+                                          .withValues(
+                                            alpha: selected ? .14 : .06,
+                                          ),
+                                  blurRadius: selected ? 24 : 16,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
                             ),
                             child: Row(
                               children: [
@@ -331,9 +338,22 @@ class _CategoryScreenState extends State<CategoryScreen> {
                   // Aadhaar verification card
                   Container(
                     decoration: BoxDecoration(
-                      color: scheme.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: scheme.outlineVariant),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          scheme.primaryContainer,
+                          scheme.secondaryContainer.withValues(alpha: .70),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(26),
+                      boxShadow: [
+                        BoxShadow(
+                          color: scheme.primary.withValues(alpha: .12),
+                          blurRadius: 28,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
                     ),
                     child: SwitchListTile(
                       contentPadding: const EdgeInsets.symmetric(
@@ -451,8 +471,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
                   color: scheme.surface,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: scheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: scheme.primary.withValues(alpha: .10),
+                      blurRadius: 28,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
                 ),
                 child: Column(
                   children: [
@@ -634,8 +660,14 @@ class _SuccessfulProfileScreenState extends State<SuccessfulProfileScreen> {
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               color: scheme.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: scheme.outlineVariant),
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: [
+                BoxShadow(
+                  color: scheme.primary.withValues(alpha: .10),
+                  blurRadius: 28,
+                  offset: const Offset(0, 12),
+                ),
+              ],
             ),
             child: Column(
               children: [
