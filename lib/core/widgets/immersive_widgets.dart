@@ -54,22 +54,22 @@ class _AuraBackgroundState extends State<AuraBackground>
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Positioned(
-                top: -90 + (28 * math.sin(value * math.pi)),
-                right: -70 + (18 * math.cos(value * math.pi)),
-                child: _AuraOrb(
-                  size: 230 * widget.intensity,
-                  color: colors.primary.withValues(alpha: .09),
-                ),
-              ),
-              Positioned(
-                bottom: -100,
-                left: -55,
-                child: _AuraOrb(
-                  size: 260 * widget.intensity,
-                  color: colors.secondary.withValues(alpha: .10),
-                ),
-              ),
+              // Positioned(
+              //   top: -90 + (28 * math.sin(value * math.pi)),
+              //   right: -70 + (18 * math.cos(value * math.pi)),
+              //   child: _AuraOrb(
+              //     size: 230 * widget.intensity,
+              //     color: colors.primary.withValues(alpha: .09),
+              //   ),
+              // ),
+              // Positioned(
+              //   bottom: -100,
+              //   left: -55,
+              //   child: _AuraOrb(
+              //     size: 260 * widget.intensity,
+              //     color: colors.secondary.withValues(alpha: .10),
+              //   ),
+              // ),
               child!,
             ],
           ),

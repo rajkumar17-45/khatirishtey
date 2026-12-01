@@ -1,118 +1,3 @@
-// import 'package:flutter/material.dart';
-// import 'app_colors.dart';
-//
-// class AppTheme {
-//   AppTheme._();
-//
-//   static ThemeData get light => _build(
-//         brightness: Brightness.light,
-//         background: AppColors.background,
-//         surface: AppColors.surface,
-//         text: AppColors.text,
-//         muted: AppColors.textMuted,
-//         border: AppColors.border,
-//       );
-//
-//   static ThemeData get dark => _build(
-//         brightness: Brightness.dark,
-//         background: AppColors.darkBackground,
-//         surface: AppColors.darkSurface,
-//         text: AppColors.darkText,
-//         muted: AppColors.darkTextMuted,
-//         border: AppColors.darkBorder,
-//       );
-//
-//   static ThemeData _build({
-//     required Brightness brightness,
-//     required Color background,
-//     required Color surface,
-//     required Color text,
-//     required Color muted,
-//     required Color border,
-//   }) {
-//     final base = ThemeData(useMaterial3: true, brightness: brightness);
-//     final isDark = brightness == Brightness.dark;
-//     return base.copyWith(
-//       colorScheme: ColorScheme(
-//         brightness: brightness,
-//         primary: isDark ? AppColors.bhagwa : AppColors.primary,
-//         onPrimary: Colors.white,
-//         secondary: AppColors.secondary,
-//         onSecondary: Colors.white,
-//         error: AppColors.danger,
-//         onError: Colors.white,
-//         surface: surface,
-//         onSurface: text,
-//       ),
-//       scaffoldBackgroundColor: background,
-//       textTheme: base.textTheme.apply(bodyColor: text, displayColor: text),
-//       appBarTheme: AppBarTheme(
-//         backgroundColor: background,
-//         foregroundColor: text,
-//         elevation: 0,
-//         scrolledUnderElevation: 0,
-//         centerTitle: true,
-//       ),
-//       inputDecorationTheme: InputDecorationTheme(
-//         filled: true,
-//         fillColor: surface,
-//         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-//         hintStyle: TextStyle(color: muted),
-//         border: OutlineInputBorder(
-//           borderRadius: BorderRadius.circular(14),
-//           borderSide: BorderSide(color: border),
-//         ),
-//         enabledBorder: OutlineInputBorder(
-//           borderRadius: BorderRadius.circular(14),
-//           borderSide: BorderSide(color: border),
-//         ),
-//         focusedBorder: OutlineInputBorder(
-//           borderRadius: BorderRadius.circular(14),
-//           borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-//         ),
-//       ),
-//       elevatedButtonTheme: ElevatedButtonThemeData(
-//         style: ElevatedButton.styleFrom(
-//           backgroundColor: AppColors.primary,
-//           foregroundColor: Colors.white,
-//           minimumSize: const Size.fromHeight(52),
-//           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-//           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-//         ),
-//       ),
-//       outlinedButtonTheme: OutlinedButtonThemeData(
-//         style: OutlinedButton.styleFrom(
-//           foregroundColor: AppColors.primary,
-//           side: BorderSide(color: border),
-//           minimumSize: const Size.fromHeight(48),
-//           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-//         ),
-//       ),
-//       cardTheme: CardThemeData(
-//         color: surface,
-//         elevation: 0,
-//         margin: EdgeInsets.zero,
-//         shape: RoundedRectangleBorder(
-//           borderRadius: BorderRadius.circular(18),
-//           side: BorderSide(color: border),
-//         ),
-//       ),
-//       navigationBarTheme: NavigationBarThemeData(
-//         backgroundColor: surface,
-//         indicatorColor: AppColors.primary.withValues(alpha: isDark ? 0.22 : 0.12),
-//         iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-//           color: states.contains(WidgetState.selected) ? AppColors.primary : muted,
-//         ),),
-//         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-//           color: states.contains(WidgetState.selected) ? AppColors.primary : muted,
-//           fontSize: 12,
-//           fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-//         ),),
-//       ),
-//       dividerColor: border,
-//     );
-//   }
-// }
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
@@ -252,7 +137,7 @@ class AppTheme {
         foregroundColor: onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
-        centerTitle: true,
+        centerTitle: false,
         titleTextStyle: TextStyle(
           color: onSurface,
           fontSize: 18,
@@ -263,7 +148,7 @@ class AppTheme {
         color: surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -274,26 +159,26 @@ class AppTheme {
         ),
         hintStyle: TextStyle(color: onSurfaceVariant),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: primary, width: 1.6),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: primary, width: 1.5),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: onPrimary,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size.fromHeight(52),
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
           ),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
@@ -302,9 +187,9 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: primary,
           side: BorderSide(color: outline),
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size.fromHeight(52),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),
@@ -329,6 +214,34 @@ class AppTheme {
                 : FontWeight.w500,
           );
         }),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 12,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: surface,
+        showDragHandle: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: isDark ? const Color(0xFF34282A) : const Color(0xFF302526),
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
       ),
       dividerColor: outlineVariant,
       dividerTheme: DividerThemeData(color: outlineVariant, thickness: 1),

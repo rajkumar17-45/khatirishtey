@@ -61,43 +61,45 @@ class _SplashScreenState extends State<SplashScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  width: 112,
-                  height: 112,
+                Container(
+                  width: 92,
+                  height: 92,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    borderRadius: BorderRadius.circular(27),
+                    border: Border.all(
+                      color: scheme.secondary.withValues(alpha: .9),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: scheme.primary.withValues(alpha: .24),
+                        blurRadius: 32,
+                        offset: const Offset(0, 15),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      Container(
-                        width: 112,
-                        height: 112,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: scheme.primary.withValues(alpha: .14),
-                            width: 12,
-                          ),
+                      Text(
+                        'K',
+                        style: TextStyle(
+                          color: scheme.onPrimary,
+                          fontSize: 54,
+                          height: 1,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -4,
                         ),
                       ),
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [scheme.primary, scheme.primaryContainer],
-                          ),
-                          borderRadius: BorderRadius.circular(24),
-                          boxShadow: [
-                            BoxShadow(
-                              color: scheme.primary.withValues(alpha: .28),
-                              blurRadius: 28,
-                              offset: const Offset(0, 12),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.favorite_rounded,
-                          size: 34,
-                          color: Colors.white,
+                      Positioned(
+                        right: 16,
+                        top: 16,
+                        child: Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 13,
+                          color: scheme.secondary,
                         ),
                       ),
                     ],

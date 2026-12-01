@@ -3,56 +3,75 @@ import 'package:flutter/material.dart';
 
 import '../../app/localization/localization_extension.dart';
 
-/// Remote editorial portraits for the demo profiles. These are illustrative,
-/// never treated as a member's verified photo; production member photos should
-/// come from the profile's own photo URL.
+/// Remote editorial portraits for the demo profiles.
+/// These are illustrative, never treated as a member's verified photo.
 class ProfilePortrait extends StatelessWidget {
   const ProfilePortrait({
     super.key,
     required this.profileId,
     required this.name,
     required this.gender,
-    required this.width,
-    required this.height,
+    this.width,
+    this.height,
     this.borderRadius = 16,
+    this.fit = BoxFit.cover,
   });
 
   final String profileId;
   final String name;
   final String gender;
-  final double width;
-  final double height;
+  final double? width;
+  final double? height;
   final double borderRadius;
+  final BoxFit fit;
 
+  /* ----------------------------------------------------------------
+     Curated portrait pools — more images = more variety.
+     ---------------------------------------------------------------- */
   static const _malePortraits = [
-    'photo-1756734004064-3c796a9939ca',
-    'photo-1724857457968-351e2e4b252a',
-    'photo-1760110885990-11520997b2f4',
-  ];
-  static const _femalePortraits = [
-    'photo-1778148046511-27141f5f01ae',
-    'photo-1747205947026-8b2a290ccc97',
-    'photo-1693382505795-3285ef9370be',
+    'photo-1507003211169-0a1dd7228f2d',
+    'photo-1500648767791-00dcc994a43e',
+    'photo-1506794778202-cad84cf45f1d',
+    'photo-1531427186611-ecfd6d936c79',
+    'photo-1560250097-0b93528c311a',
+    'photo-1492562080023-ab3db95bfbce',
+    'photo-1519085360753-af0119f7cbe7',
+    'photo-1557862921-37829c790f19',
   ];
 
+  static const List<String> _femalePortraits = [
+    // Modern female portraits
+    'photo-1494790108377-be9c29b29330',
+    'photo-1438761681033-6461ffad8d80',
+    'photo-1544005313-94ddf0286df2',
+
+    // Indian traditional saree portraits
+    'photo-1610030469983-98e550d6193c',
+    'photo-1617627143750-d86bc21e42bb',
+    'photo-1583391733956-6c78276477e8',
+  ];
   String get _imageUrl {
-    final portraits = switch (gender.toLowerCase()) {
-      'male' => _malePortraits,
-      'female' => _femalePortraits,
-      _ => const <String>[],
-    };
+    final g = gender.toLowerCase();
+    final isFemale = g == 'female' || g == 'f' || g == 'girl' || g == 'woman';
+    final portraits = isFemale
+        ? _femalePortraits
+        : (g == 'male' || g == 'm' || g == 'boy' || g == 'man')
+        ? _malePortraits
+        : _femalePortraits; // safe default for demo
+
     if (portraits.isEmpty) return '';
-    final index = switch (profileId) {
-      'C-48291' => 0,
-      'C-71520' => 1,
-      'E-13984' => 2,
-      _ => profileId.codeUnits.fold<int>(
-        0,
-        (sum, unit) => (sum * 31 + unit) & 0x7fffffff,
-      ),
-    };
-    final photo = portraits[index % portraits.length];
-    return 'https://images.unsplash.com/$photo?auto=format&fit=crop&crop=faces&w=800&q=85';
+
+    // Deterministic index from profileId so the same card always
+    // shows the same portrait across app restarts.
+    final hash = profileId.codeUnits.fold<int>(
+      0,
+          (sum, unit) => (sum * 31 + unit) & 0x7fffffff,
+    );
+    final photo = portraits[hash % portraits.length];
+
+    // No fit=crop → keeps natural aspect ratio for full-screen viewing.
+    // w=800 + q=85 is a good balance for thumbnails and hero.
+    return 'https://images.unsplash.com/$photo?auto=format&w=800&q=85';
   }
 
   @override
@@ -76,17 +95,24 @@ class ProfilePortrait extends StatelessWidget {
           child: _imageUrl.isEmpty
               ? _PortraitPlaceholder(initials: initials, colors: colors)
               : CachedNetworkImage(
-                  imageUrl: _imageUrl,
-                  fit: BoxFit.cover,
-                  placeholder: (context, _) => _PortraitPlaceholder(
-                    initials: initials,
-                    colors: colors,
-                  ),
-                  errorWidget: (context, _, _) => _PortraitPlaceholder(
-                    initials: initials,
-                    colors: colors,
-                  ),
-                ),
+            imageUrl: _imageUrl,
+            fit: fit,
+            width: width,
+            height: height,
+            fadeInDuration: const Duration(milliseconds: 200),
+            // Decode at roughly the requested size for memory efficiency.
+            memCacheWidth: width?.isFinite == true
+                ? (width! * 2).round()
+                : 800,
+            placeholder: (context, _) => _PortraitPlaceholder(
+              initials: initials,
+              colors: colors,
+            ),
+            errorWidget: (context, _, _) => _PortraitPlaceholder(
+              initials: initials,
+              colors: colors,
+            ),
+          ),
         ),
       ),
     );
@@ -100,8 +126,17 @@ class _PortraitPlaceholder extends StatelessWidget {
   final ColorScheme colors;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: colors.primaryContainer,
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          colors.primaryContainer,
+          colors.primary.withValues(alpha: .35),
+        ],
+      ),
+    ),
     child: Center(
       child: Text(
         initials,
