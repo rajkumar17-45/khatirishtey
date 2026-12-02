@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/localization/localization_extension.dart';
+import '../../../core/business/matching_rules.dart';
 import '../../../core/widgets/profile_portrait.dart';
 import '../../profile/domain/profile_models.dart';
 import '../../profile/data/profile_repository.dart';
@@ -35,8 +36,24 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
   }
 
   Future<ProfileModel?> _loadProfile() async {
-    if (widget.initialProfile != null) return widget.initialProfile;
-    return context.read<MatchRepository>().getProfileDetail(widget.profileId);
+    final matchRepository = context.read<MatchRepository>();
+    final profileRepository = context.read<ProfileRepository>();
+    final candidate =
+        widget.initialProfile ??
+        await matchRepository.getProfileDetail(widget.profileId);
+    if (candidate == null) return null;
+
+    final viewer = await profileRepository.getProfile();
+    final blockedIds = await profileRepository.getBlocklist();
+    final visible = MatchingRules.eligibleCandidates(
+      candidates: [candidate],
+      selfProfileId: viewer.id,
+      blockedProfileIds: blockedIds,
+      profileId: (profile) => profile.id,
+      isHidden: (profile) => profile.hidden,
+      relationshipCompleted: (profile) => profile.relationshipCompleted,
+    );
+    return visible.isEmpty ? null : visible.single;
   }
 
   int _age(DateTime birthDate) {
@@ -130,17 +147,16 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           body: CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
-              _HeroSliver(profile: p, age: age,
-              onImageTap: () => _openFullScreenImage(p),
-        ),
+              _HeroSliver(
+                profile: p,
+                age: age,
+                onImageTap: () => _openFullScreenImage(p),
+              ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 130),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    _Entrance(
-                      delay: 0,
-                      child: _StatusRow(profile: p),
-                    ),
+                    _Entrance(delay: 0, child: _StatusRow(profile: p)),
                     const SizedBox(height: 22),
                     _Entrance(
                       delay: 60,
@@ -163,7 +179,10 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           if (p.complexion != null)
                             _Kv(context.tr('complexion_label'), p.complexion!),
                           if (p.disability != null)
-                            _Kv(context.tr('disability_support'), p.disability!),
+                            _Kv(
+                              context.tr('disability_support'),
+                              p.disability!,
+                            ),
                           _Kv(
                             context.tr('manglik_label'),
                             p.manglik == 'yes'
@@ -223,8 +242,10 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                             context.tr('registration_code'),
                             p.registrationCode ?? context.tr('not_generated'),
                           ),
-                          _Kv(context.tr('category_label'),
-                              context.tr(p.category)),
+                          _Kv(
+                            context.tr('category_label'),
+                            context.tr(p.category),
+                          ),
                           _Kv(
                             context.tr('profile_type'),
                             p.maritalStatus == 'remarriage'
@@ -241,10 +262,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    _Entrance(
-                      delay: 360,
-                      child: _NoticeGroup(),
-                    ),
+                    _Entrance(delay: 360, child: _NoticeGroup()),
                   ]),
                 ),
               ),
@@ -262,6 +280,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
       },
     );
   }
+
   void _openFullScreenImage(ProfileModel p) {
     Navigator.of(context).push(
       PageRouteBuilder(
@@ -315,12 +334,11 @@ class _HeroSliver extends StatelessWidget {
       // 👇 Tell the OS status bar how to render over this image
       systemOverlayStyle: SystemUiOverlayStyle(
         // White clock/battery/signal over the photo
-        statusBarColor: Colors.transparent,        // transparent → image shows through
+        statusBarColor: Colors.transparent, // transparent → image shows through
         statusBarIconBrightness: Brightness.light, // Android: white icons
-        statusBarBrightness: Brightness.dark,      // iOS: white icons
+        statusBarBrightness: Brightness.dark, // iOS: white icons
         systemNavigationBarColor: colors.surface,
-        systemNavigationBarIconBrightness:
-        theme.brightness == Brightness.dark
+        systemNavigationBarIconBrightness: theme.brightness == Brightness.dark
             ? Brightness.light
             : Brightness.dark,
       ),
@@ -343,7 +361,7 @@ class _HeroSliver extends StatelessWidget {
           children: [
             // IMAGE — fills the entire hero from the very top
             Positioned(
-              top: 0,                  // 👈 start at true top so no colored gap
+              top: 0, // 👈 start at true top so no colored gap
               left: 0,
               right: 0,
               bottom: 0,
@@ -418,8 +436,10 @@ class _HeroSliver extends StatelessWidget {
               right: 16,
               child: IgnorePointer(
                 child: Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: .45),
                     borderRadius: BorderRadius.circular(999),
@@ -427,8 +447,11 @@ class _HeroSliver extends StatelessWidget {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.zoom_out_map_rounded,
-                          size: 13, color: Colors.white),
+                      Icon(
+                        Icons.zoom_out_map_rounded,
+                        size: 13,
+                        color: Colors.white,
+                      ),
                       SizedBox(width: 5),
                       Text(
                         'Tap to view',
@@ -480,15 +503,15 @@ class _HeroSliver extends StatelessWidget {
                           ),
                         ),
                         Padding(
-                          padding:
-                          const EdgeInsets.symmetric(horizontal: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: Container(
                             width: 3,
                             height: 3,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: colors.onSurfaceVariant
-                                  .withValues(alpha: .6),
+                              color: colors.onSurfaceVariant.withValues(
+                                alpha: .6,
+                              ),
                             ),
                           ),
                         ),
@@ -514,6 +537,7 @@ class _HeroSliver extends StatelessWidget {
     );
   }
 }
+
 class _GlassButton extends StatelessWidget {
   const _GlassButton({required this.icon, this.onTap});
   final IconData icon;
@@ -691,9 +715,7 @@ class _FactCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: .4),
-        ),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -834,10 +856,16 @@ class _NoticeGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final notices = [
-      (Icons.family_restroom_outlined, 'family_elders_contact',
-      'family_elders_contact_body'),
-      (Icons.verified_user_outlined, 'user_responsibility',
-      'user_responsibility_body'),
+      (
+        Icons.family_restroom_outlined,
+        'family_elders_contact',
+        'family_elders_contact_body',
+      ),
+      (
+        Icons.verified_user_outlined,
+        'user_responsibility',
+        'user_responsibility_body',
+      ),
       (Icons.lock_outline_rounded, 'mobile_privacy', 'mobile_privacy_body'),
     ];
     final theme = Theme.of(context);
@@ -1096,15 +1124,13 @@ class _ErrorView extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(message),
-          TextButton(
-            onPressed: onRetry,
-            child: Text(context.tr('try_again')),
-          ),
+          TextButton(onPressed: onRetry, child: Text(context.tr('try_again'))),
         ],
       ),
     );
   }
 }
+
 class _FullScreenImagePage extends StatelessWidget {
   const _FullScreenImagePage({required this.profile});
   final ProfileModel profile;
@@ -1152,8 +1178,11 @@ class _FullScreenImagePage extends StatelessWidget {
                 child: const SizedBox(
                   width: 44,
                   height: 44,
-                  child:
-                  Icon(Icons.close_rounded, size: 22, color: Colors.white),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 22,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),

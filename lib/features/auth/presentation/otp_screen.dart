@@ -19,6 +19,7 @@ class OtpScreen extends StatefulWidget {
 class _OtpScreenState extends State<OtpScreen> {
   final _otp = TextEditingController();
   bool _loading = false;
+  bool _resending = false;
   bool _resent = false;
 
   @override
@@ -52,17 +53,30 @@ class _OtpScreenState extends State<OtpScreen> {
   }
 
   Future<void> _resend() async {
-    await context.read<AuthRepository>().sendOtp(widget.mobile);
-    if (!mounted) return;
-    setState(() => _resent = true);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.tr('otp_resent'))));
+    if (_resending || _resent) return;
+    if (context.read<AuthRepository>().isStaticDataMode) return;
+    setState(() => _resending = true);
+    try {
+      await context.read<AuthRepository>().sendOtp(widget.mobile);
+      if (!mounted) return;
+      setState(() => _resent = true);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.tr('otp_resent'))));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.tr('send_otp_failed'))));
+    } finally {
+      if (mounted) setState(() => _resending = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final authRepository = context.watch<AuthRepository>();
     return Scaffold(
       body: AuraBackground(
         child: SafeArea(
@@ -105,7 +119,12 @@ class _OtpScreenState extends State<OtpScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${context.tr('otp_sent_to')} +91 ${widget.mobile}',
+                  authRepository.isStaticDataMode
+                      ? context.tr(
+                          'static_otp_notice',
+                          params: {'otp': authRepository.developmentOtp ?? ''},
+                        )
+                      : '${context.tr('otp_sent_to')} +91 ${widget.mobile}',
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 28),
@@ -134,9 +153,16 @@ class _OtpScreenState extends State<OtpScreen> {
                 const SizedBox(height: 14),
                 Center(
                   child: TextButton(
-                    onPressed: _resent ? null : _resend,
+                    onPressed:
+                        authRepository.isStaticDataMode || _resent || _resending
+                        ? null
+                        : _resend,
                     child: Text(
-                      _resent
+                      authRepository.isStaticDataMode
+                          ? context.tr('static_otp_mode')
+                          : _resending
+                          ? context.tr('sending_otp')
+                          : _resent
                           ? context.tr('otp_sent')
                           : context.tr('resend_otp'),
                     ),

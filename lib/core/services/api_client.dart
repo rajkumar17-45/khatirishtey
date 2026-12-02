@@ -50,18 +50,36 @@ class ApiClient {
 
   final Dio _dio;
 
-  Future<Response<T>> get<T>(String path, {Map<String, dynamic>? query}) =>
-      _dio.get<T>(path, queryParameters: query);
+  bool get isConfigured => AppConfig.apiBaseUrl.trim().isNotEmpty;
 
-  Future<Response<T>> post<T>(String path, {dynamic data}) =>
-      _dio.post<T>(path, data: data);
+  void _requireConfiguredBackend() {
+    if (!isConfigured) {
+      throw const ApiException('Backend API is not configured.');
+    }
+  }
 
-  Future<Response<T>> put<T>(String path, {dynamic data}) =>
-      _dio.put<T>(path, data: data);
+  Future<Response<T>> get<T>(String path, {Map<String, dynamic>? query}) {
+    _requireConfiguredBackend();
+    return _dio.get<T>(path, queryParameters: query);
+  }
 
-  Future<Response<T>> patch<T>(String path, {dynamic data}) =>
-      _dio.patch<T>(path, data: data);
+  Future<Response<T>> post<T>(String path, {dynamic data}) {
+    _requireConfiguredBackend();
+    return _dio.post<T>(path, data: data);
+  }
 
-  Future<Response<T>> delete<T>(String path, {dynamic data}) =>
-      _dio.delete<T>(path, data: data);
+  Future<Response<T>> put<T>(String path, {dynamic data}) {
+    _requireConfiguredBackend();
+    return _dio.put<T>(path, data: data);
+  }
+
+  Future<Response<T>> patch<T>(String path, {dynamic data}) {
+    _requireConfiguredBackend();
+    return _dio.patch<T>(path, data: data);
+  }
+
+  Future<Response<T>> delete<T>(String path, {dynamic data}) {
+    _requireConfiguredBackend();
+    return _dio.delete<T>(path, data: data);
+  }
 }

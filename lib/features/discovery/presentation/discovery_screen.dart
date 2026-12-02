@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/localization/localization_extension.dart';
+import '../../../core/business/matching_rules.dart';
 import '../../../core/widgets/profile_portrait.dart';
 import '../../../core/widgets/premium_ui.dart';
 import '../../profile/domain/profile_models.dart';
+import '../../profile/data/profile_repository.dart';
 import '../../../core/constants/family_categories.dart';
 import '../data/profile_repository.dart';
 
@@ -31,7 +33,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen>
   @override
   void initState() {
     super.initState();
-    _profiles = context.read<MatchRepository>().getMatches();
+    _profiles = _loadEligibleProfiles();
   }
 
   @override
@@ -41,9 +43,26 @@ class _DiscoveryScreenState extends State<DiscoveryScreen>
   }
 
   Future<void> _refresh() async {
-    final future = context.read<MatchRepository>().getMatches();
+    final future = _loadEligibleProfiles();
     setState(() => _profiles = future);
     await future;
+  }
+
+  Future<List<ProfileModel>> _loadEligibleProfiles() async {
+    final matchRepository = context.read<MatchRepository>();
+    final profileRepository = context.read<ProfileRepository>();
+    final candidates = await matchRepository.getMatches();
+    final viewer = await profileRepository.getProfile();
+    final blockedIds = await profileRepository.getBlocklist();
+
+    return MatchingRules.eligibleCandidates(
+      candidates: candidates,
+      selfProfileId: viewer.id,
+      blockedProfileIds: blockedIds,
+      profileId: (profile) => profile.id,
+      isHidden: (profile) => profile.hidden,
+      relationshipCompleted: (profile) => profile.relationshipCompleted,
+    );
   }
 
   int _age(DateTime birthDate) {
@@ -61,23 +80,23 @@ class _DiscoveryScreenState extends State<DiscoveryScreen>
     final list = profiles.where((profile) {
       final matchesSearch =
           query.isEmpty ||
-              profile.name.toLowerCase().contains(query) ||
-              (profile.city ?? '').toLowerCase().contains(query) ||
-              profile.village.toLowerCase().contains(query) ||
-              (profile.occupation ?? '').toLowerCase().contains(query) ||
-              (profile.registrationCode ?? '').toLowerCase().contains(query);
+          profile.name.toLowerCase().contains(query) ||
+          (profile.city ?? '').toLowerCase().contains(query) ||
+          profile.village.toLowerCase().contains(query) ||
+          (profile.occupation ?? '').toLowerCase().contains(query) ||
+          (profile.registrationCode ?? '').toLowerCase().contains(query);
       final matchesCategory =
           _category == 'all' ||
-              profile.category.toUpperCase() == _category.toUpperCase();
+          profile.category.toUpperCase() == _category.toUpperCase();
       final matchesManglik =
           _manglik == 'all' || profile.manglik.toLowerCase() == _manglik;
       final matchesVillage =
           _village.isEmpty || profile.village.toLowerCase().contains(_village);
       final matchesOccupation =
           _occupationFilter == 'all' ||
-              (_occupationFilter == 'government' && profile.governmentJob) ||
-              (_occupationFilter == 'business' && profile.business) ||
-              (_occupationFilter == 'farming' && profile.farming);
+          (_occupationFilter == 'government' && profile.governmentJob) ||
+          (_occupationFilter == 'business' && profile.business) ||
+          (_occupationFilter == 'farming' && profile.farming);
       return matchesSearch &&
           matchesCategory &&
           matchesManglik &&
@@ -116,7 +135,6 @@ class _DiscoveryScreenState extends State<DiscoveryScreen>
         return StatefulBuilder(
           builder: (context, setSheetState) {
             final theme = Theme.of(context);
-            final colors = theme.colorScheme;
             return Padding(
               padding: EdgeInsets.fromLTRB(
                 20,
@@ -274,8 +292,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen>
                   child: Container(
                     height: 44,
                     decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest
-                          .withValues(alpha: .55),
+                      color: scheme.surfaceContainerHighest.withValues(
+                        alpha: .55,
+                      ),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: TextField(
@@ -299,28 +318,26 @@ class _DiscoveryScreenState extends State<DiscoveryScreen>
                         suffixIcon: _search.text.isEmpty
                             ? null
                             : IconButton(
-                          onPressed: () {
-                            _search.clear();
-                            setState(() {});
-                          },
-                          icon: Icon(
-                            Icons.close_rounded,
-                            size: 18,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
+                                onPressed: () {
+                                  _search.clear();
+                                  setState(() {});
+                                },
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  size: 18,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
                         border: InputBorder.none,
-                        contentPadding:
-                        const EdgeInsets.symmetric(vertical: 14),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
-                _FilterButton(
-                  count: _activeFilterCount,
-                  onTap: _openFilters,
-                ),
+                _FilterButton(count: _activeFilterCount, onTap: _openFilters),
               ],
             ),
           ),
@@ -373,8 +390,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen>
                 return SliverFillRemaining(
                   hasScrollBody: false,
                   child: _DiscoveryEmpty(
-                    hasFilters:
-                    _category != 'all' || _search.text.isNotEmpty,
+                    hasFilters: _category != 'all' || _search.text.isNotEmpty,
                     onClear: () => setState(() {
                       _category = 'all';
                       _manglik = 'all';
@@ -414,10 +430,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen>
                           profile: featured,
                           age: _age(featured.birthDate),
                           sent: _sent.contains(featured.id),
-                          onOpen: () => context
-                              .push('/profile-detail/${featured.id}'),
-                          onInterest: () =>
-                              _sendInterest(context, featured),
+                          onOpen: () =>
+                              context.push('/profile-detail/${featured.id}'),
+                          onInterest: () => _sendInterest(context, featured),
                         ),
                       ),
                     ),
@@ -434,31 +449,31 @@ class _DiscoveryScreenState extends State<DiscoveryScreen>
                             .toInt();
                         return SliverGrid(
                           gridDelegate:
-                          SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: columns,
-                            mainAxisSpacing: 14,
-                            crossAxisSpacing: 14,
-                            childAspectRatio: .68,
-                          ),
-                          delegate: SliverChildBuilderDelegate(
-                                (context, index) {
-                              final p = rest[index];
-                              return SoftEntrance(
-                                delay: Duration(
-                                  milliseconds: (index * 40).clamp(0, 320),
-                                ),
-                                child: _GridCard(
-                                  profile: p,
-                                  age: _age(p.birthDate),
-                                  sent: _sent.contains(p.id),
-                                  onOpen: () => context
-                                      .push('/profile-detail/${p.id}'),
-                                  onInterest: () => _sendInterest(context, p),
-                                ),
-                              );
-                            },
-                            childCount: rest.length,
-                          ),
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                mainAxisSpacing: 14,
+                                crossAxisSpacing: 14,
+                                childAspectRatio: .68,
+                              ),
+                          delegate: SliverChildBuilderDelegate((
+                            context,
+                            index,
+                          ) {
+                            final p = rest[index];
+                            return SoftEntrance(
+                              delay: Duration(
+                                milliseconds: (index * 40).clamp(0, 320),
+                              ),
+                              child: _GridCard(
+                                profile: p,
+                                age: _age(p.birthDate),
+                                sent: _sent.contains(p.id),
+                                onOpen: () =>
+                                    context.push('/profile-detail/${p.id}'),
+                                onInterest: () => _sendInterest(context, p),
+                              ),
+                            );
+                          }, childCount: rest.length),
                         );
                       },
                     ),
@@ -477,22 +492,20 @@ class _DiscoveryScreenState extends State<DiscoveryScreen>
     HapticFeedback.mediumImpact();
     final messenger = ScaffoldMessenger.of(context);
     final sentText = context.tr('interest_sent');
+    final failedText = context.tr('profile_action_failed');
     final repo = context.read<MatchRepository>();
     try {
       await repo.sendInterest(profile.id);
       if (!mounted) return;
       setState(() => _sent.add(profile.id));
       messenger.showSnackBar(
-        SnackBar(
-          content: Text(sentText),
-          behavior: SnackBarBehavior.floating,
-        ),
+        SnackBar(content: Text(sentText), behavior: SnackBarBehavior.floating),
       );
     } catch (_) {
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text(context.tr('profile_action_failed')),
+          content: Text(failedText),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -540,8 +553,10 @@ class _FilterButton extends StatelessWidget {
                     horizontal: 4,
                     vertical: 1,
                   ),
-                  constraints:
-                  const BoxConstraints(minWidth: 14, minHeight: 14),
+                  constraints: const BoxConstraints(
+                    minWidth: 14,
+                    minHeight: 14,
+                  ),
                   decoration: BoxDecoration(
                     color: colors.onPrimary,
                     borderRadius: BorderRadius.circular(7),
@@ -643,9 +658,7 @@ class _FeaturedCard extends StatelessWidget {
       child: AspectRatio(
         aspectRatio: 4 / 5,
         child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-          ),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(28)),
           clipBehavior: Clip.antiAlias,
           child: Stack(
             fit: StackFit.expand,
@@ -833,9 +846,7 @@ class _GridCard extends StatelessWidget {
     return GestureDetector(
       onTap: onOpen,
       child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
         clipBehavior: Clip.antiAlias,
         child: Stack(
           fit: StackFit.expand,
@@ -954,9 +965,7 @@ class _CircleButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Material(
-      color: active
-          ? colors.primary
-          : colors.surface.withValues(alpha: .85),
+      color: active ? colors.primary : colors.surface.withValues(alpha: .85),
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
@@ -1098,7 +1107,7 @@ class _Segment extends StatelessWidget {
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: options.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 6),
+          separatorBuilder: (_, _) => const SizedBox(width: 6),
           itemBuilder: (context, i) {
             final (key, label) = options[i];
             final selected = key == value;
@@ -1106,8 +1115,10 @@ class _Segment extends StatelessWidget {
               onTap: () => onChanged(key),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
                 decoration: BoxDecoration(
                   color: selected
                       ? colors.primary
@@ -1153,12 +1164,12 @@ class _Segment extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: selected
                       ? [
-                    BoxShadow(
-                      color: colors.shadow.withValues(alpha: .06),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
+                          BoxShadow(
+                            color: colors.shadow.withValues(alpha: .06),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
                       : null,
                 ),
                 alignment: Alignment.center,
@@ -1217,9 +1228,9 @@ class _DiscoveryEmpty extends StatelessWidget {
               context.tr(
                 hasFilters ? 'no_filtered_profiles' : 'profiles_unavailable',
               ),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
@@ -1228,9 +1239,9 @@ class _DiscoveryEmpty extends StatelessWidget {
                 hasFilters ? 'change_filters_hint' : 'new_matches_here',
               ),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
             if (hasFilters) ...[
               const SizedBox(height: 20),
@@ -1281,18 +1292,15 @@ class _DiscoveryError extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             context.tr('profiles_load_failed'),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 16),
           OutlinedButton(
             onPressed: onRetry,
             style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

@@ -8,16 +8,28 @@ import 'package:provider/provider.dart';
 
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../core/models/location_master_data.dart';
+import '../../../core/business/matching_rules.dart';
 import '../domain/registration_controller.dart';
 import '../../../app/localization/localization_extension.dart';
 
 class RegistrationScreen extends StatelessWidget {
-  const RegistrationScreen({super.key});
+  const RegistrationScreen({
+    super.key,
+    this.locationMasterData = LocationMasterData.empty,
+    this.ageConfiguration,
+  });
+
+  final LocationMasterData locationMasterData;
+  final RegistrationAgeConfiguration? ageConfiguration;
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => RegistrationController(),
+      create: (_) => RegistrationController(
+        locationMasterData: locationMasterData,
+        ageConfiguration: ageConfiguration,
+      ),
       child: const _RegistrationView(),
     );
   }
@@ -26,25 +38,6 @@ class RegistrationScreen extends StatelessWidget {
 class _RegistrationView extends StatelessWidget {
   const _RegistrationView();
 
-  static const _tehsils = [
-    'indore',
-    'dewas',
-    'ujjain',
-    'bhopal',
-    'ratlam',
-    'other',
-  ];
-  static const _districts = [
-    'indore',
-    'dewas',
-    'ujjain',
-    'bhopal',
-    'ratlam',
-    'gwalior',
-    'other',
-  ];
-  static const _religions = ['hindu'];
-  static const _castes = ['khati'];
   static const _disabilities = [
     'none',
     'visual',
@@ -124,13 +117,11 @@ class _RegistrationView extends StatelessWidget {
               ),
               _BottomBar(
                 label: c.step == 4
-                    ? context.tr('complete_registration')
+                    ? context.tr('review_registration_setup')
                     : context.tr('next'),
                 onPressed: () {
                   final submitted = c.next();
-                  if (submitted &&
-                      c.documentError == null &&
-                      c.birthDateError == null) {
+                  if (submitted && c.birthDateError == null) {
                     context.push('/category');
                   }
                   if (!submitted && c.stepErrorKey != null) {
@@ -404,6 +395,10 @@ class _RegistrationView extends StatelessWidget {
           value: c.manglik,
           onChanged: c.setManglik,
         ),
+        AppTextField(controller: c.religion, label: context.tr('religion')),
+        const SizedBox(height: 14),
+        AppTextField(controller: c.caste, label: context.tr('caste_community')),
+        const SizedBox(height: 14),
         AppTextField(
           controller: c.name,
           label: '${context.tr('name')} *',
@@ -460,6 +455,26 @@ class _RegistrationView extends StatelessWidget {
               v?.trim().isEmpty ?? true ? context.tr('address_error') : null,
         ),
         const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
+          initialValue: c.villageTownColony,
+          decoration: InputDecoration(
+            labelText: context.tr('village_town_colony'),
+          ),
+          items: (c.locationMasterData.villagesByCity[c.city] ?? const [])
+              .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+              .toList(),
+          onChanged: c.setVillageTownColony,
+        ),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
+          initialValue: c.city,
+          decoration: InputDecoration(labelText: context.tr('city')),
+          items: (c.locationMasterData.citiesByDistrict[c.district] ?? const [])
+              .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+              .toList(),
+          onChanged: c.setCity,
+        ),
+        const SizedBox(height: 14),
         AppTextField(
           controller: c.pinCode,
           label: '${context.tr('pin_code')} *',
@@ -469,30 +484,54 @@ class _RegistrationView extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
-          initialValue: c.tehsil,
-          decoration: InputDecoration(labelText: '${context.tr('tehsil')} *'),
-          items: _tehsils
-              .map(
-                (v) => DropdownMenuItem(value: v, child: Text(context.tr(v))),
-              )
+          initialValue: c.locationMasterData.states.contains(c.state)
+              ? c.state
+              : null,
+          decoration: InputDecoration(labelText: context.tr('state')),
+          items: c.locationMasterData.states
+              .map((v) => DropdownMenuItem(value: v, child: Text(v)))
               .toList(),
-          onChanged: c.setTehsil,
-          validator: (v) => v == null ? context.tr('select_tehsil') : null,
+          onChanged: c.setState,
         ),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
-          initialValue: c.district,
-          decoration: InputDecoration(labelText: '${context.tr('district')} *'),
-          items: _districts
-              .map(
-                (v) => DropdownMenuItem(value: v, child: Text(context.tr(v))),
-              )
+          initialValue:
+              c.locationMasterData.districtsByState[c.state]?.contains(
+                    c.district,
+                  ) ==
+                  true
+              ? c.district
+              : null,
+          decoration: InputDecoration(labelText: context.tr('district')),
+          items: (c.locationMasterData.districtsByState[c.state] ?? const [])
+              .map((v) => DropdownMenuItem(value: v, child: Text(v)))
               .toList(),
           onChanged: c.setDistrict,
-          validator: (v) => v == null ? context.tr('select_district') : null,
         ),
         const SizedBox(height: 14),
-        AppTextField(label: context.tr('state'), hint: c.state, enabled: false),
+        DropdownButtonFormField<String>(
+          initialValue:
+              c.locationMasterData.tehsilsByDistrict[c.district]?.contains(
+                    c.tehsil,
+                  ) ==
+                  true
+              ? c.tehsil
+              : null,
+          decoration: InputDecoration(labelText: context.tr('tehsil')),
+          items:
+              (c.locationMasterData.tehsilsByDistrict[c.district] ?? const [])
+                  .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                  .toList(),
+          onChanged: c.setTehsil,
+        ),
+        if (!c.locationMasterData.isConfigured)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              context.tr('location_data_unconfigured'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
         if (c.isEngagement) ...[
           const SizedBox(height: 14),
           AppTextField(
@@ -523,42 +562,19 @@ class _RegistrationView extends StatelessWidget {
               : context.tr('religion_gotra_birth'),
           icon: Icons.family_restroom_rounded,
         ),
-        DropdownButtonFormField<String>(
-          initialValue: c.religion,
-          decoration: InputDecoration(labelText: '${context.tr('religion')} *'),
-          items: _religions
-              .map(
-                (v) => DropdownMenuItem(value: v, child: Text(context.tr(v))),
-              )
-              .toList(),
-          onChanged: c.setReligion,
-          validator: (v) => v == null ? context.tr('select_religion') : null,
-        ),
-        const SizedBox(height: 14),
-        DropdownButtonFormField<String>(
-          initialValue: c.caste,
-          decoration: InputDecoration(
-            labelText: '${context.tr('caste_community')} *',
-          ),
-          items: _castes
-              .map(
-                (v) => DropdownMenuItem(value: v, child: Text(context.tr(v))),
-              )
-              .toList(),
-          onChanged: c.setCaste,
-          validator: (v) => v == null ? context.tr('select_caste') : null,
+        AppTextField(
+          controller: c.applicantGotra,
+          label: context.tr('applicant_gotra'),
         ),
         const SizedBox(height: 14),
         AppTextField(
-          controller: c.gotra,
-          label: context.tr('gotra_paternal'),
-          hint: context.tr('gotra_paternal'),
+          controller: c.fatherGotra,
+          label: context.tr('father_gotra'),
         ),
         const SizedBox(height: 14),
         AppTextField(
-          controller: c.maternalGotra,
-          label: context.tr('gotra_maternal'),
-          hint: context.tr('gotra_maternal'),
+          controller: c.motherGotra,
+          label: context.tr('mother_gotra'),
         ),
         const SizedBox(height: 18),
         _datePickerTile(
@@ -573,7 +589,7 @@ class _RegistrationView extends StatelessWidget {
               initialDate: DateTime.now().subtract(
                 const Duration(days: 365 * 25),
               ),
-              firstDate: DateTime(1940),
+              firstDate: DateTime(1900),
               lastDate: DateTime.now(),
             );
             if (date != null) c.setBirthDate(date);
@@ -616,9 +632,13 @@ class _RegistrationView extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           AppTextField(
-            controller: c.parentOccupation,
-            label: context.tr('occupation'),
-            hint: context.tr('occupation'),
+            controller: c.fatherOccupation,
+            label: context.tr('father_occupation'),
+          ),
+          const SizedBox(height: 14),
+          AppTextField(
+            controller: c.motherOccupation,
+            label: context.tr('mother_occupation'),
           ),
         ],
 
@@ -845,81 +865,27 @@ class _RegistrationView extends StatelessWidget {
           context.tr('verification_photos'),
           icon: Icons.verified_user_outlined,
         ),
-        Text(
-          context.tr('candidate_aadhaar'),
-          style: const TextStyle(fontWeight: FontWeight.w800),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: scheme.errorContainer.withValues(alpha: .24),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.lock_outline_rounded, color: scheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  context.tr('aadhaar_collection_unavailable'),
+                  style: TextStyle(color: scheme.onSurface, height: 1.45),
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
-        AppTextField(
-          controller: c.candidateAadhaarNumber,
-          label: '${context.tr('candidate_aadhaar')} *',
-          keyboardType: TextInputType.number,
-          validator: (v) => v?.trim().length == 12
-              ? null
-              : context.tr('candidate_aadhaar_error'),
-        ),
-        const SizedBox(height: 12),
-        _photoCard(
-          context,
-          title: context.tr('aadhaar_document'),
-          subtitle: '${context.tr('document_hint')} *',
-          file: c.candidateAadhaar,
-          onPick: () => c.pickDocument(true, ImageSource.gallery),
-        ),
-
-        // Guardian section only for engagement
-        if (c.isEngagement) ...[
-          const SizedBox(height: 22),
-          Text(
-            context.tr('guardian_name'),
-            style: const TextStyle(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 10),
-          AppTextField(
-            controller: c.guardianName,
-            label: '${context.tr('guardian_name')} *',
-            validator: (v) => v?.trim().isEmpty ?? true
-                ? context.tr('guardian_name_error')
-                : null,
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: c.guardianRelation,
-            label: context.tr('guardian_relation'),
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            controller: c.guardianAadhaarNumber,
-            label: '${context.tr('guardian_aadhaar')} *',
-            keyboardType: TextInputType.number,
-            validator: (v) => v?.trim().length == 12
-                ? null
-                : context.tr('candidate_aadhaar_error'),
-          ),
-          const SizedBox(height: 12),
-          _photoCard(
-            context,
-            title: context.tr('aadhaar_document'),
-            subtitle: '${context.tr('document_hint')} *',
-            file: c.guardianAadhaar,
-            onPick: () => c.pickDocument(false, ImageSource.gallery),
-          ),
-        ] else ...[
-          const SizedBox(height: 16),
-          Text(
-            context.tr('remarriage_photo_note'),
-            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
-          ),
-        ],
-
-        if (c.documentError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8, left: 4),
-            child: Text(
-              context.tr(c.documentErrorKey ?? 'document_error'),
-              style: TextStyle(color: scheme.error, fontSize: 12),
-            ),
-          ),
 
         const SizedBox(height: 22),
         Text(

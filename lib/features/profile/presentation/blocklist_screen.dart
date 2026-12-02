@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app/localization/localization_extension.dart';
+import '../../../core/widgets/app_state_widgets.dart';
 import '../data/profile_repository.dart';
 
 class BlocklistScreen extends StatefulWidget {
@@ -50,10 +51,15 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
         future: _ids,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppLoading();
           }
           if (snapshot.hasError) {
-            return Center(child: Text(context.tr('settings_load_failed')));
+            return AppErrorState(
+              message: context.tr('settings_load_failed'),
+              onRetry: () => setState(
+                () => _ids = context.read<ProfileRepository>().getBlocklist(),
+              ),
+            );
           }
           final ids = snapshot.data ?? const <String>[];
           if (ids.isEmpty) {

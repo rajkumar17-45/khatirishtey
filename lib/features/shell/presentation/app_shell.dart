@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/config/app_config.dart';
 import '../../../app/localization/localization_extension.dart';
 import '../../discovery/presentation/discovery_screen.dart';
 import '../../interests/presentation/interests_screen.dart';
@@ -70,21 +71,42 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
       ),
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 320),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, .012),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
+      body: Column(
+        children: [
+          if (AppConfig.useStaticData)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+              color: Theme.of(context).colorScheme.tertiaryContainer,
+              child: Text(
+                context.tr('static_data_mode_banner'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onTertiaryContainer,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 320),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, .012),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: KeyedSubtree(key: ValueKey(_index), child: _pages[_index]),
+            ),
           ),
-        ),
-        child: KeyedSubtree(key: ValueKey(_index), child: _pages[_index]),
+        ],
       ),
       bottomNavigationBar: SafeArea(
         top: false,

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/localization/localization_extension.dart';
+import '../../../core/widgets/app_state_widgets.dart';
 import '../data/profile_repository.dart';
 
 /* ================================================================== */
@@ -187,15 +188,32 @@ class _PolicySection extends StatelessWidget {
 /*  MEMBERSHIP SCREEN                                                 */
 /* ================================================================== */
 
-class MembershipScreen extends StatelessWidget {
+class MembershipScreen extends StatefulWidget {
   const MembershipScreen({super.key});
+
+  @override
+  State<MembershipScreen> createState() => _MembershipScreenState();
+}
+
+class _MembershipScreenState extends State<MembershipScreen> {
+  late Future<Map<String, dynamic>> _membership;
+
+  @override
+  void initState() {
+    super.initState();
+    _membership = context.read<ProfileRepository>().getMembershipStatus();
+  }
+
+  Future<void> _retry() async {
+    final future = context.read<ProfileRepository>().getMembershipStatus();
+    setState(() => _membership = future);
+    await future;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final future = context.read<ProfileRepository>().getMembershipStatus();
-
     return Scaffold(
       appBar: AppBar(
         title: Text(context.tr('active_membership')),
@@ -205,7 +223,7 @@ class MembershipScreen extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
       ),
       body: FutureBuilder<Map<String, dynamic>>(
-        future: future,
+        future: _membership,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(
@@ -220,15 +238,27 @@ class MembershipScreen extends StatelessWidget {
             );
           }
           if (snapshot.hasError) {
-            return Center(child: Text(context.tr('settings_load_failed')));
+            return AppErrorState(
+              message: context.tr('membership_load_failed'),
+              onRetry: _retry,
+            );
           }
           final membership = snapshot.data ?? const <String, dynamic>{};
-          final active = membership['active'] == true;
-          final end = membership['membershipEnd']?.toString();
+          final active = membership['active'];
+          if (active is! bool) {
+            return AppEmptyState(
+              icon: Icons.card_membership_outlined,
+              title: context.tr('membership_pending_title'),
+              message: context.tr('membership_pending_body'),
+            );
+          }
+          final end = DateTime.tryParse(
+            membership['membershipEnd']?.toString() ?? '',
+          );
           final dateLabel = end == null
               ? null
               : MaterialLocalizations.of(context)
-              .formatMediumDate(DateTime.tryParse(end) ?? DateTime.now());
+              .formatMediumDate(end);
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -256,17 +286,21 @@ class MembershipScreen extends StatelessWidget {
                     _DetailRow(
                       icon: Icons.groups_outlined,
                       title: context.tr('matching_available'),
-                      value: membership['matchingAvailable'] == true
-                          ? context.tr('enabled')
-                          : context.tr('disabled'),
+                      value: membership['matchingAvailable'] is bool
+                          ? (membership['matchingAvailable'] == true
+                                ? context.tr('enabled')
+                                : context.tr('disabled'))
+                          : context.tr('not_available'),
                     ),
                     _Hairline(colors: colors),
                     _DetailRow(
                       icon: Icons.payments_outlined,
                       title: context.tr('refund_eligible'),
-                      value: membership['refundEligible'] == true
-                          ? context.tr('yes')
-                          : context.tr('no'),
+                      value: membership['refundEligible'] is bool
+                          ? (membership['refundEligible'] == true
+                                ? context.tr('yes')
+                                : context.tr('no'))
+                          : context.tr('not_available'),
                     ),
                     _Hairline(colors: colors),
                     _DetailRow(

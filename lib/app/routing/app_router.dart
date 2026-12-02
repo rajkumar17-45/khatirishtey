@@ -66,6 +66,7 @@ class AppRouter {
       GoRoute(path: '/payment', builder: (_, _) => const PaymentScreen()),
       GoRoute(
         path: '/payment-success',
+        redirect: (_, state) => state.extra == true ? null : '/payment',
         builder: (_, _) => const PaymentSuccessScreen(),
       ),
       GoRoute(

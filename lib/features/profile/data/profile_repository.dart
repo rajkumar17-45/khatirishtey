@@ -1,4 +1,5 @@
 import '../../../core/services/api_client.dart';
+import '../../../core/services/api_exception.dart';
 import '../domain/profile_models.dart';
 
 abstract class ProfileRepository {
@@ -26,9 +27,9 @@ class ApiProfileRepository implements ProfileRepository {
       name: data['name'] as String? ?? '',
       gender: data['gender'] as String? ?? '',
       birthDate: DateTime.parse(data['birthDate'] as String),
-      category: data['category'] as String? ?? 'E',
-      maritalStatus: data['maritalStatus'] as String? ?? 'engagement',
-      manglik: data['manglik'] as String? ?? 'no',
+      category: data['category'] as String? ?? '',
+      maritalStatus: data['maritalStatus'] as String? ?? '',
+      manglik: data['manglik'] as String? ?? '',
       village: data['village'] as String? ?? '',
       city: data['city'] as String?,
       gotras: List<String>.from(data['gotras'] as List? ?? const []),
@@ -105,11 +106,10 @@ class ApiProfileRepository implements ProfileRepository {
         name: data['name'] as String? ?? '',
         gender: data['gender'] as String? ?? '',
         birthDate:
-            DateTime.tryParse(data['birthDate']?.toString() ?? '') ??
-            DateTime(2000),
-        category: data['category'] as String? ?? 'E',
-        maritalStatus: data['maritalStatus'] as String? ?? 'engagement',
-        manglik: data['manglik'] as String? ?? 'no',
+            DateTime.parse(data['birthDate']?.toString() ?? ''),
+        category: data['category'] as String? ?? '',
+        maritalStatus: data['maritalStatus'] as String? ?? '',
+        manglik: data['manglik'] as String? ?? '',
         village: data['village'] as String? ?? '',
         registrationCode: data['registrationCode'] as String?,
       );
@@ -125,8 +125,8 @@ class ApiProfileRepository implements ProfileRepository {
 
 class StaticProfileRepository implements ProfileRepository {
   const StaticProfileRepository();
-  @override
-  Future<ProfileModel> getProfile() async => ProfileModel(
+
+  static final _initialProfile = ProfileModel(
     id: 'static-profile',
     name: 'Parent Profile',
     gender: 'male',
@@ -137,68 +137,114 @@ class StaticProfileRepository implements ProfileRepository {
     village: 'Sanwer',
     registrationCode: 'C-48291',
   );
-  @override
-  Future<ProfileModel> updateProfile(Map<String, dynamic> changes) async {
-    final profile = await getProfile();
+
+  static ProfileModel _profile = _initialProfile;
+  static final List<String> _blockedProfileIds = [];
+
+  static void resetForTest() {
+    _profile = _initialProfile;
+    _blockedProfileIds.clear();
+  }
+
+  static ProfileModel _copyProfile({
+    String? name,
+    String? village,
+    String? city,
+    String? height,
+    String? education,
+    String? occupation,
+    bool? relationshipCompleted,
+    bool? hidden,
+    DateTime? profileEditAt,
+  }) {
+    final current = _profile;
     return ProfileModel(
-      id: profile.id,
-      name: changes['name']?.toString() ?? profile.name,
-      gender: profile.gender,
-      birthDate: profile.birthDate,
-      category: profile.category,
-      maritalStatus: profile.maritalStatus,
-      manglik: profile.manglik,
-      village: changes['village']?.toString() ?? profile.village,
-      city: changes['city']?.toString() ?? profile.city,
-      gotras: profile.gotras,
-      nearbyCities: profile.nearbyCities,
-      registrationCode: profile.registrationCode,
-      relationshipCompleted: profile.relationshipCompleted,
-      height: changes['height']?.toString() ?? profile.height,
-      education: changes['education']?.toString() ?? profile.education,
-      occupation: changes['occupation']?.toString() ?? profile.occupation,
+      id: current.id,
+      name: name ?? current.name,
+      gender: current.gender,
+      birthDate: current.birthDate,
+      category: current.category,
+      maritalStatus: current.maritalStatus,
+      manglik: current.manglik,
+      village: village ?? current.village,
+      city: city ?? current.city,
+      gotras: current.gotras,
+      nearbyCities: current.nearbyCities,
+      registrationCode: current.registrationCode,
+      relationshipCompleted:
+          relationshipCompleted ?? current.relationshipCompleted,
+      height: height ?? current.height,
+      education: education ?? current.education,
+      occupation: occupation ?? current.occupation,
+      hidden: hidden ?? current.hidden,
+      profileEditAt: profileEditAt ?? current.profileEditAt,
+      membershipEnd: current.membershipEnd,
+      refundEligible: current.refundEligible,
+      tehsil: current.tehsil,
+      district: current.district,
+      pinCode: current.pinCode,
+      occupationType: current.occupationType,
+      governmentJob: current.governmentJob,
+      farming: current.farming,
+      business: current.business,
     );
   }
 
   @override
-  Future<void> completeRelationship(bool completed) async {}
+  Future<ProfileModel> getProfile() async => _profile;
+
   @override
-  Future<List<String>> getBlocklist() async => const [
-    'prohibited-gotra-profile',
-  ];
+  Future<ProfileModel> updateProfile(Map<String, dynamic> changes) async {
+    String? stringChange(String key) => changes[key]?.toString();
+    _profile = _copyProfile(
+      name: stringChange('name'),
+      village: stringChange('village'),
+      city: stringChange('city'),
+      height: stringChange('height'),
+      education: stringChange('education'),
+      occupation: stringChange('occupation'),
+      profileEditAt: DateTime.now(),
+    );
+    return _profile;
+  }
+
   @override
-  Future<List<String>> updateBlocklist(List<String> profileIds) async =>
-      profileIds;
+  Future<void> completeRelationship(bool completed) async {
+    _profile = _copyProfile(relationshipCompleted: completed);
+  }
+
   @override
-  Future<Map<String, dynamic>> getMembershipStatus() async => {
-    'active': true,
-    'matchingAvailable': true,
-    'membershipEnd': '2027-12-31',
-    'refundEligible': false,
-  };
+  Future<List<String>> getBlocklist() async =>
+      List.unmodifiable(_blockedProfileIds);
+
+  @override
+  Future<List<String>> updateBlocklist(List<String> profileIds) async {
+    _blockedProfileIds
+      ..clear()
+      ..addAll(profileIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet());
+    return List.unmodifiable(_blockedProfileIds);
+  }
+
+  @override
+  Future<Map<String, dynamic>> getMembershipStatus() async =>
+      throw const ApiException(
+        'Membership service is unavailable in static-data mode.',
+      );
 
   @override
   Future<ProfileModel> setProfileHidden(bool hidden) async {
-    final profile = await getProfile();
-    return ProfileModel(
-      id: profile.id,
-      name: profile.name,
-      gender: profile.gender,
-      birthDate: profile.birthDate,
-      category: profile.category,
-      maritalStatus: profile.maritalStatus,
-      manglik: profile.manglik,
-      village: profile.village,
-      hidden: hidden,
-      registrationCode: profile.registrationCode,
-    );
+    _profile = _copyProfile(hidden: hidden);
+    return _profile;
   }
 
   @override
-  Future<List<ProfileModel>> getAssociatedProfiles() async => [
-    await getProfile(),
-  ];
+  Future<List<ProfileModel>> getAssociatedProfiles() async => const [];
 
   @override
-  Future<ProfileModel> switchProfile(String profileId) async => getProfile();
+  Future<ProfileModel> switchProfile(String profileId) async {
+    if (profileId != _profile.id) {
+      throw const ApiException('Linked profile is not available in static data.');
+    }
+    return _profile;
+  }
 }

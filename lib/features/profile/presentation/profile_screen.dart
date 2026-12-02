@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/localization/locale_controller.dart';
 import '../../../app/localization/localization_extension.dart';
 import '../../../app/theme/theme_controller.dart';
+import '../../../core/widgets/app_state_widgets.dart';
 import '../../../features/auth/data/auth_repository.dart';
 import '../data/profile_repository.dart';
 import '../domain/profile_models.dart';
@@ -74,6 +74,21 @@ class _ProfileScreenState extends State<ProfileScreen>
                 child: Center(child: CircularProgressIndicator()),
               );
             }
+            if (snapshot.hasError) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                child: SizedBox(
+                  height: 180,
+                  child: AppErrorState(
+                    message: context.tr('associated_profiles_unavailable'),
+                    onRetry: () {
+                      Navigator.of(sheetContext).pop();
+                      _showProfileSwitcher();
+                    },
+                  ),
+                ),
+              );
+            }
             final profiles = snapshot.data ?? const <ProfileModel>[];
             return Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -86,6 +101,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 12),
+                  if (profiles.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      child: Text(context.tr('no_linked_profiles')),
+                    ),
                   for (final profile in profiles)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -97,10 +117,21 @@ class _ProfileScreenState extends State<ProfileScreen>
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () async {
                         final navigator = Navigator.of(sheetContext);
-                        await repository.switchProfile(profile.id);
-                        if (!mounted) return;
-                        navigator.pop();
-                        setState(() => _profile = repository.getProfile());
+                        final messenger = ScaffoldMessenger.of(context);
+                        final switchFailure = context.tr(
+                          'profile_switch_failed',
+                        );
+                        try {
+                          await repository.switchProfile(profile.id);
+                          if (!mounted) return;
+                          navigator.pop();
+                          setState(() => _profile = repository.getProfile());
+                        } catch (_) {
+                          if (!mounted) return;
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(switchFailure)),
+                          );
+                        }
                       },
                     ),
                 ],
@@ -141,11 +172,27 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
   }
 
+  Future<void> _showSupportNotConfigured() => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: const Icon(Icons.support_agent_rounded),
+      title: Text(context.tr('support_not_configured_title')),
+      content: Text(context.tr('support_not_configured_body')),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.tr('close')),
+        ),
+      ],
+    ),
+  );
+
   String _membershipLabel(
-      BuildContext context,
-      Map<String, dynamic> membership,
-      ) {
-    final active = membership['active'] == true;
+    BuildContext context,
+    Map<String, dynamic> membership,
+  ) {
+    final active = membership['active'];
+    if (active is! bool) return context.tr('membership_pending_title');
     if (!active) return context.tr('membership_inactive');
     final end = DateTime.tryParse(
       membership['membershipEnd']?.toString() ?? '',
@@ -197,24 +244,25 @@ class _ProfileScreenState extends State<ProfileScreen>
                   0,
                   FutureBuilder<ProfileModel>(
                     future: _profile,
-                    builder: (context, pSnap) => FutureBuilder<Map<String, dynamic>>(
-                      future: _membership,
-                      builder: (context, mSnap) => _DashboardHeader(
-                        name: pSnap.data?.name ?? '',
-                        code: pSnap.data?.registrationCode ??
-                            pSnap.data?.id ??
-                            '',
-                        membershipLabel: mSnap.hasError
-                            ? context.tr('settings_load_failed')
-                            : !mSnap.hasData
-                            ? context.tr('loading')
-                            : _membershipLabel(context, mSnap.data!),
-                        membershipActive:
-                        mSnap.data?['active'] == true,
-                        onTap: () => context.push('/profile-edit'),
-                        onMembershipTap: () => context.push('/membership'),
-                      ),
-                    ),
+                    builder: (context, pSnap) =>
+                        FutureBuilder<Map<String, dynamic>>(
+                          future: _membership,
+                          builder: (context, mSnap) => _DashboardHeader(
+                            name: pSnap.data?.name ?? '',
+                            code:
+                                pSnap.data?.registrationCode ??
+                                pSnap.data?.id ??
+                                '',
+                            membershipLabel: mSnap.hasError
+                                ? context.tr('membership_load_failed')
+                                : !mSnap.hasData
+                                ? context.tr('loading')
+                                : _membershipLabel(context, mSnap.data!),
+                            membershipActive: mSnap.data?['active'] == true,
+                            onTap: () => context.push('/profile-edit'),
+                            onMembershipTap: () => context.push('/membership'),
+                          ),
+                        ),
                   ),
                 ),
                 const SizedBox(height: 26),
@@ -254,8 +302,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             _ActionTile(
                               icon: Icons.assignment_ind_outlined,
                               title: context.tr('registration_title'),
-                              onTap: () =>
-                                  context.push('/registration-flow'),
+                              onTap: () => context.push('/registration-flow'),
                             ),
                             const SizedBox(height: 10),
                             _ActionTile(
@@ -273,8 +320,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             _ActionTile(
                               icon: Icons.tune_rounded,
                               title: context.tr('partner_preferences'),
-                              onTap: () =>
-                                  context.push('/partner-preferences'),
+                              onTap: () => context.push('/partner-preferences'),
                             ),
                             const SizedBox(height: 10),
                             _ActionTile(
@@ -306,9 +352,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                           icon: Icons.visibility_off_outlined,
                           title: context.tr('hide_profile'),
                           subtitle: context.tr('hide_profile_hint'),
-                          value: _profileHidden ??
-                              snapshot.data?.hidden ??
-                              false,
+                          value:
+                              _profileHidden ?? snapshot.data?.hidden ?? false,
                           enabled: snapshot.hasData,
                           onChanged: _setProfileHidden,
                         ),
@@ -318,9 +363,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                         builder: (context, snapshot) => _ToggleRow(
                           icon: Icons.favorite_outline_rounded,
                           title: context.tr('relationship_completed'),
-                          subtitle:
-                          context.tr('relationship_completed_hint'),
-                          value: _relationshipCompleted ??
+                          subtitle: context.tr('relationship_completed_hint'),
+                          value:
+                              _relationshipCompleted ??
                               snapshot.data?.relationshipCompleted ??
                               false,
                           enabled: snapshot.hasData,
@@ -334,10 +379,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 const SizedBox(height: 26),
 
                 // ── Support & safety ─────────────────────────────────
-                _entrance(
-                  7,
-                  _SectionLabel(title: context.tr('trust_support')),
-                ),
+                _entrance(7, _SectionLabel(title: context.tr('trust_support'))),
                 const SizedBox(height: 12),
                 _entrance(
                   8,
@@ -359,20 +401,13 @@ class _ProfileScreenState extends State<ProfileScreen>
                         icon: Icons.chat_outlined,
                         title: context.tr('whatsapp_support'),
                         subtitle: context.tr('support_description'),
-                        onTap: () => launchUrl(
-                          Uri.parse('https://wa.me/'),
-                          mode: LaunchMode.externalApplication,
-                        ),
+                        onTap: _showSupportNotConfigured,
                       ),
                       _LinkRow(
                         icon: Icons.email_outlined,
                         title: context.tr('email_support'),
                         subtitle: context.tr('support_description'),
-                        onTap: () => launchUrl(
-                          Uri.parse(
-                            'mailto:support@khatirishtey.com?subject=App%20support',
-                          ),
-                        ),
+                        onTap: _showSupportNotConfigured,
                         isLast: true,
                       ),
                     ],
@@ -493,8 +528,7 @@ class _DashboardHeader extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color:
-                              colors.onPrimary.withValues(alpha: .75),
+                              color: colors.onPrimary.withValues(alpha: .75),
                               letterSpacing: .3,
                             ),
                           ),
@@ -512,10 +546,7 @@ class _DashboardHeader extends StatelessWidget {
             ),
           ),
           // Divider
-          Container(
-            height: 1,
-            color: colors.onPrimary.withValues(alpha: .12),
-          ),
+          Container(height: 1, color: colors.onPrimary.withValues(alpha: .12)),
           // Bottom strip — membership row
           Material(
             color: Colors.transparent,
@@ -617,10 +648,7 @@ class _SectionLabel extends StatelessWidget {
 /* ================================================================== */
 
 class _PreferencesCard extends StatelessWidget {
-  const _PreferencesCard({
-    required this.languageCode,
-    required this.themeMode,
-  });
+  const _PreferencesCard({required this.languageCode, required this.themeMode});
   final String languageCode;
   final ThemeMode themeMode;
 
@@ -635,9 +663,7 @@ class _PreferencesCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: .4),
-        ),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -645,8 +671,11 @@ class _PreferencesCard extends StatelessWidget {
           // Language row
           Row(
             children: [
-              Icon(Icons.translate_rounded,
-                  size: 16, color: colors.onSurfaceVariant),
+              Icon(
+                Icons.translate_rounded,
+                size: 16,
+                color: colors.onSurfaceVariant,
+              ),
               const SizedBox(width: 8),
               Text(
                 context.tr('language'),
@@ -677,8 +706,11 @@ class _PreferencesCard extends StatelessWidget {
           // Appearance row
           Row(
             children: [
-              Icon(Icons.palette_outlined,
-                  size: 16, color: colors.onSurfaceVariant),
+              Icon(
+                Icons.palette_outlined,
+                size: 16,
+                color: colors.onSurfaceVariant,
+              ),
               const SizedBox(width: 8),
               Text(
                 context.tr('appearance'),
@@ -776,12 +808,12 @@ class _Segmented extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: selected
                       ? [
-                    BoxShadow(
-                      color: colors.shadow.withValues(alpha: .08),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
+                          BoxShadow(
+                            color: colors.shadow.withValues(alpha: .08),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
                       : null,
                 ),
                 child: Row(
@@ -901,9 +933,7 @@ class _ToggleGroup extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: .4),
-        ),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .4)),
       ),
       child: Column(children: children),
     );
@@ -1009,9 +1039,7 @@ class _LinkGroup extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: .4),
-        ),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .4)),
       ),
       child: Column(children: children),
     );

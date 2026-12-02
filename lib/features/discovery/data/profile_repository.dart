@@ -1,4 +1,7 @@
 import '../../../core/services/api_client.dart';
+import '../../../core/services/api_exception.dart';
+import '../../../core/business/matching_rules.dart';
+import '../../static_data/data/static_data_store.dart';
 import '../../profile/domain/profile_models.dart';
 
 abstract class MatchRepository {
@@ -535,7 +538,17 @@ class StaticMatchRepository implements MatchRepository {
   ];
 
   @override
-  Future<void> sendInterest(String receiverId) async {}
+  Future<void> sendInterest(String receiverId) async {
+    final profiles = await getMatches();
+    final receiver = profiles.where((profile) => profile.id == receiverId);
+    if (receiver.isEmpty) {
+      throw const ApiException('Profile is not available in static data.');
+    }
+    StaticDataStore.instance.sendInterest(
+      receiverId,
+      receiverName: receiver.first.name,
+    );
+  }
 
   @override
   Future<ProfileModel?> getProfileDetail(String profileId) async {
@@ -571,10 +584,17 @@ class ApiMatchRepository implements MatchRepository {
           data['nearbyCities'] as List? ?? const [],
         ),
         registrationCode: data['registrationCode'] as String?,
+        relationshipCompleted: MatchingRules.excludedIfUnknown(
+          data['relationshipCompleted'],
+        ),
+        hidden: MatchingRules.excludedIfUnknown(data['hidden']),
         height: data['height'] as String?,
         weight: data['weight'] as String?,
         education: data['education'] as String?,
         occupation: data['occupation'] as String?,
+        governmentJob: data['governmentJob'] as bool? ?? false,
+        business: data['business'] as bool? ?? false,
+        farming: data['farming'] as bool? ?? false,
         complexion: data['complexion'] as String?,
         disability: data['disability'] as String?,
         birthPlace: data['birthPlace'] as String?,
@@ -606,10 +626,17 @@ class ApiMatchRepository implements MatchRepository {
         data['nearbyCities'] as List? ?? const [],
       ),
       registrationCode: data['registrationCode'] as String?,
+      relationshipCompleted: MatchingRules.excludedIfUnknown(
+        data['relationshipCompleted'],
+      ),
+      hidden: MatchingRules.excludedIfUnknown(data['hidden']),
       height: data['height'] as String?,
       weight: data['weight'] as String?,
       education: data['education'] as String?,
       occupation: data['occupation'] as String?,
+      governmentJob: data['governmentJob'] as bool? ?? false,
+      business: data['business'] as bool? ?? false,
+      farming: data['farming'] as bool? ?? false,
       complexion: data['complexion'] as String?,
       disability: data['disability'] as String?,
       birthPlace: data['birthPlace'] as String?,

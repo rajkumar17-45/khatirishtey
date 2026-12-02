@@ -1,4 +1,5 @@
 import '../../../core/services/api_client.dart';
+import '../../static_data/data/static_data_store.dart';
 
 abstract class OnboardingRepository {
   Future<void> acceptLegalNotice();
@@ -29,9 +30,11 @@ class ApiOnboardingRepository implements OnboardingRepository {
 class StaticOnboardingRepository implements OnboardingRepository {
   const StaticOnboardingRepository();
   @override
-  Future<void> acceptLegalNotice() async {}
+  Future<void> acceptLegalNotice() async =>
+      StaticDataStore.instance.acceptLegalNotice();
   @override
-  Future<void> saveGotraSelection(List<String> gotras) async {}
+  Future<void> saveGotraSelection(List<String> gotras) async =>
+      StaticDataStore.instance.saveGotraSelection(gotras);
   @override
-  Future<void> acceptTerms() async {}
+  Future<void> acceptTerms() async => StaticDataStore.instance.acceptTerms();
 }

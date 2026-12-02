@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../app/config/app_config.dart';
 import '../data/registration_repository.dart';
 import '../../../app/localization/localization_extension.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/constants/family_categories.dart';
-import '../../profile/data/profile_repository.dart';
-import '../../profile/domain/profile_models.dart';
 
 class CategoryScreen extends StatefulWidget {
-  const CategoryScreen({super.key, this.requireAadhaar = true});
+  const CategoryScreen({
+    super.key,
+    this.requireAadhaar = true,
+    this.categoryConfiguration = FamilyCategories.unconfigured,
+  });
 
   final bool requireAadhaar;
+  final FamilyCategoryConfiguration categoryConfiguration;
 
   @override
   State<CategoryScreen> createState() => _CategoryScreenState();
@@ -20,7 +24,6 @@ class CategoryScreen extends StatefulWidget {
 
 class _CategoryScreenState extends State<CategoryScreen> {
   String? _category;
-  bool _aadhaarVerified = false;
 
   final _categories = FamilyCategories.all
       .map(
@@ -135,7 +138,11 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        FamilyCategories.descriptions[key]!,
+                                        widget.categoryConfiguration
+                                                .criteriaFor(key) ??
+                                            context.tr(
+                                              'category_criteria_unconfigured',
+                                            ),
                                         style: TextStyle(
                                           fontSize: 12,
                                           height: 1.35,
@@ -165,7 +172,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
                   const SizedBox(height: 20),
 
-                  // Aadhaar verification card
+                  // A local control cannot verify Aadhaar. Keep the gate
+                  // closed until a real verification integration is present.
                   Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -185,38 +193,45 @@ class _CategoryScreenState extends State<CategoryScreen> {
                         ),
                       ],
                     ),
-                    child: SwitchListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 6,
-                      ),
-                      value: _aadhaarVerified,
-                      onChanged: _category == null
-                          ? null
-                          : (value) => setState(() => _aadhaarVerified = value),
-                      secondary: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(12),
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer.withValues(
+                              alpha: 0.5,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.verified_user_outlined,
+                            color: scheme.primary,
+                          ),
                         ),
-                        child: Icon(
-                          Icons.verified_user_outlined,
-                          color: scheme.primary,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.tr('aadhaar_verification'),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                context.tr('aadhaar_integration_unavailable'),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      title: Text(
-                        context.tr('aadhaar_verification'),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text(
-                        context.tr('aadhaar_required_21'),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      activeThumbColor: scheme.primary,
+                      ],
                     ),
                   ),
                 ],
@@ -230,24 +245,25 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 color: scheme.surface,
                 border: Border(top: BorderSide(color: scheme.outlineVariant)),
               ),
-              child: AppButton(
-                label: context.tr('continue_to_payment'),
-                onPressed: _category == null
-                    ? null
-                    : () {
-                        if (!_aadhaarVerified) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                context.tr('aadhaar_verify_prompt'),
-                              ),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                          return;
-                        }
-                        context.push('/payment');
-                      },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    context.tr('registration_setup_pending'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 10),
+                  AppButton(
+                    label: context.tr('continue_to_payment'),
+                    onPressed: null,
+                  ),
+                  TextButton.icon(
+                    onPressed: () => context.go('/registration'),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(context.tr('return_to_registration')),
+                  ),
+                ],
               ),
             ),
           ],
@@ -270,15 +286,49 @@ class PaymentScreen extends StatefulWidget {
 class _PaymentScreenState extends State<PaymentScreen> {
   bool _loading = false;
 
+  bool get _paymentAvailable =>
+      AppConfig.apiBaseUrl.trim().isNotEmpty &&
+      AppConfig.registrationFeePaise > 0 &&
+      AppConfig.aadhaarVerificationAvailable &&
+      AppConfig.paymentIntegrationAvailable &&
+      !AppConfig.useStaticData;
+
   Future<void> _pay() async {
+    if (!AppConfig.aadhaarVerificationAvailable) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('aadhaar_integration_unavailable'))),
+      );
+      return;
+    }
+    if (!_paymentAvailable) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('payment_integration_unavailable'))),
+      );
+      return;
+    }
     setState(() => _loading = true);
     try {
-      // API: POST /payments in API mode; static implementation performs no network call.
-      await context.read<RegistrationRepository>().createPayment(
-        amount: 0,
-        currency: 'INR',
-      );
-      if (mounted) context.go('/payment-success');
+      final payment = await context
+          .read<RegistrationRepository>()
+          .createPayment(
+            amount: AppConfig.registrationFeePaise,
+            currency: 'INR',
+          );
+      if (payment['status']?.toString().toLowerCase() != 'paid') {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.tr('payment_not_confirmed'))),
+          );
+        }
+        return;
+      }
+      if (mounted) context.go('/payment-success', extra: true);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('payment_not_confirmed'))),
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -335,7 +385,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      context.tr('secure_payment'),
+                      context.tr('payment_integration_unavailable'),
                       style: TextStyle(
                         color: scheme.onSurfaceVariant,
                         fontSize: 14,
@@ -351,13 +401,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
               _infoRow(
                 context,
                 Icons.lock_outline_rounded,
-                context.tr('secure_payment'),
+                context.tr('payment_integration_unavailable'),
               ),
               const SizedBox(height: 12),
               _infoRow(
                 context,
                 Icons.verified_user_outlined,
-                context.tr('aadhaar_verified_status'),
+                context.tr('aadhaar_integration_unavailable'),
               ),
 
               const Spacer(),
@@ -365,7 +415,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               AppButton(
                 label: context.tr('pay_now'),
                 loading: _loading,
-                onPressed: _pay,
+                onPressed: _paymentAvailable ? _pay : null,
               ),
             ],
           ),
@@ -442,10 +492,16 @@ class PaymentSuccessScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: scheme.onSurfaceVariant, height: 1.45),
               ),
+              const SizedBox(height: 12),
+              Text(
+                context.tr('payment_confirmed_profile_pending'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.onSurfaceVariant, height: 1.4),
+              ),
               const SizedBox(height: 36),
               AppButton(
-                label: context.tr('view_profile'),
-                onPressed: () => context.go('/profile-success'),
+                label: context.tr('go_to_app'),
+                onPressed: () => context.go('/home'),
               ),
             ],
           ),
@@ -455,199 +511,33 @@ class PaymentSuccessScreen extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-// Successful Profile
-// ─────────────────────────────────────────────────────────────
-class SuccessfulProfileScreen extends StatefulWidget {
+// Kept as a route target for compatibility with older navigation links.
+// Registration success is shown only after a confirmed backend response.
+class SuccessfulProfileScreen extends StatelessWidget {
   const SuccessfulProfileScreen({super.key});
 
   @override
-  State<SuccessfulProfileScreen> createState() =>
-      _SuccessfulProfileScreenState();
-}
-
-class _SuccessfulProfileScreenState extends State<SuccessfulProfileScreen> {
-  late final Future<ProfileModel> _profile;
-
-  @override
-  void initState() {
-    super.initState();
-    _profile = context.read<ProfileRepository>().getProfile();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Scaffold(
-      appBar: AppBar(title: Text(context.tr('registered_profile'))),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(context.tr('registration_status'))),
+    body: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
         children: [
-          // Profile header card
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: [
-                BoxShadow(
-                  color: scheme.primary.withValues(alpha: .10),
-                  blurRadius: 28,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  child: CircleAvatar(
-                    radius: 42,
-                    backgroundColor: scheme.primaryContainer,
-                    child: Icon(
-                      Icons.person_rounded,
-                      size: 48,
-                      color: scheme.primary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  context.tr('registration_complete'),
-                  style: TextStyle(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 20,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.verified, size: 18, color: scheme.primary),
-                      const SizedBox(width: 6),
-                      Text(
-                        context.tr('payment_verified'),
-                        style: TextStyle(
-                          color: scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          // Info cards
-          _infoCard(
-            context,
-            icon: Icons.family_restroom_rounded,
-            title: context.tr('khati'),
-            subtitle: context.tr('hindu'),
-          ),
-          const SizedBox(height: 12),
-          _infoCard(
-            context,
-            icon: Icons.verified_user_outlined,
-            title: context.tr('aadhaar_verified_status'),
-            trailing: Icon(Icons.check_circle_rounded, color: scheme.primary),
-          ),
-          const SizedBox(height: 12),
-          FutureBuilder<ProfileModel>(
-            future: _profile,
-            builder: (context, snapshot) => _infoCard(
-              context,
-              icon: Icons.badge_outlined,
-              title: context.tr('registration_code'),
-              subtitle:
-                  snapshot.data?.registrationCode ??
-                  (snapshot.hasError
-                      ? context.tr('registration_pending')
-                      : snapshot.data?.id ?? context.tr('loading')),
-            ),
-          ),
-
-          const SizedBox(height: 28),
-
-          AppButton(
-            label: context.tr('go_to_app'),
-            onPressed: () => context.go('/home'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _infoCard(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    Widget? trailing,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: scheme.primary),
-          ),
-          const SizedBox(width: 14),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ],
+            child: Center(
+              child: Text(
+                context.tr('registration_status_pending'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
             ),
           ),
-          ?trailing,
+          AppButton(
+            label: context.tr('back_to_profile'),
+            onPressed: () => context.go('/registration'),
+          ),
         ],
       ),
-    );
-  }
+    ),
+  );
 }

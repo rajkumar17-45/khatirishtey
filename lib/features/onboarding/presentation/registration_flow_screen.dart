@@ -1,55 +1,77 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
-import '../data/onboarding_repository.dart';
+import '../../../core/business/gotra_verification.dart';
 
 import '../../../app/localization/localization_extension.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/premium_ui.dart';
+import '../data/onboarding_repository.dart';
 
 class RegistrationFlowScreen extends StatefulWidget {
-  const RegistrationFlowScreen({super.key});
+  const RegistrationFlowScreen({super.key, this.gotraConfiguration});
+
+  final GotraVerificationConfiguration? gotraConfiguration;
 
   @override
   State<RegistrationFlowScreen> createState() => _RegistrationFlowScreenState();
 }
 
 class _RegistrationFlowScreenState extends State<RegistrationFlowScreen> {
-  static const _gotras = [
-    'Gahlot',
-    'Gehlot',
-    'Rawal',
-    'Solanki',
-    'Chauhan',
-    'Parmar',
-  ];
   final _controller = PageController();
   int _page = 0;
   bool _legalAccepted = false;
   bool _gotraAccepted = false;
   bool _introRead = false;
   bool _termsRead = false;
-  String? _gotraOne;
-  String? _gotraTwo;
-
-  Future<void> _saveGotra() async {
-    final prefs = SharedPreferencesAsync();
-    await prefs.setBool('gotra_accepted', true);
-    await prefs.setString('gotra_one', _gotraOne ?? '');
-    await prefs.setString('gotra_two', _gotraTwo ?? '');
-    if (!mounted) return;
-    await context.read<OnboardingRepository>().saveGotraSelection([
-      _gotraOne ?? '',
-      _gotraTwo ?? '',
-    ]);
-  }
+  bool _saving = false;
+  final _gotraFirst = TextEditingController();
+  final _gotraSecond = TextEditingController();
+  GotraVerificationConfiguration get _gotraConfiguration =>
+      widget.gotraConfiguration ??
+      const GotraVerificationConfiguration(approvedPairs: null);
 
   bool get _gotrasVerified =>
-      _gotraOne != null && _gotraTwo != null && _gotraOne != _gotraTwo;
+      _gotraConfiguration.verify(_gotraFirst.text, _gotraSecond.text) ==
+      GotraVerificationResult.approved;
 
-  void _next() {
+  Future<void> _continue() async {
+    if ((_page == 0 && !_legalAccepted) ||
+        (_page == 1 && (!_gotrasVerified || !_gotraAccepted)) ||
+        (_page == 2 && !_introRead) ||
+        (_page == 3 && !_termsRead)) {
+      _showRequired();
+      return;
+    }
+
+    if (_page == 0 || _page == 1 || _page == 3) {
+      setState(() => _saving = true);
+      try {
+        final repository = context.read<OnboardingRepository>();
+        if (_page == 0) {
+          await repository.acceptLegalNotice();
+        } else if (_page == 1) {
+          await repository.saveGotraSelection([
+            _gotraFirst.text.trim(),
+            _gotraSecond.text.trim(),
+          ]);
+        } else {
+          await repository.acceptTerms();
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.tr('onboarding_save_failed'))),
+          );
+        }
+        return;
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+    }
+
+    if (!mounted) return;
     if (_page < 4) {
       setState(() => _page++);
       _controller.animateToPage(
@@ -71,6 +93,8 @@ class _RegistrationFlowScreenState extends State<RegistrationFlowScreen> {
   @override
   void dispose() {
     _controller.dispose();
+    _gotraFirst.dispose();
+    _gotraSecond.dispose();
     super.dispose();
   }
 
@@ -150,16 +174,8 @@ class _RegistrationFlowScreenState extends State<RegistrationFlowScreen> {
                   label: _page == 4
                       ? context.tr('open_profile_registration')
                       : context.tr('continue'),
-                  onPressed: () {
-                    if ((_page == 0 && !_legalAccepted) ||
-                        (_page == 1 && (!_gotrasVerified || !_gotraAccepted)) ||
-                        (_page == 2 && !_introRead) ||
-                        (_page == 3 && !_termsRead)) {
-                      _showRequired();
-                      return;
-                    }
-                    _next();
-                  },
+                  loading: _saving,
+                  onPressed: _continue,
                 ),
               ),
             ],
@@ -232,58 +248,52 @@ class _RegistrationFlowScreenState extends State<RegistrationFlowScreen> {
         ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
       ),
       const SizedBox(height: 8),
-      Text(
-        context.tr('gotra_verification_text'),
-        style: Theme.of(context).textTheme.bodyMedium,
-      ),
-      const SizedBox(height: 20),
-      DropdownButtonFormField<String>(
-        initialValue: _gotraOne,
-        decoration: InputDecoration(labelText: context.tr('gotra_one')),
-        items: _gotras
-            .map((value) => DropdownMenuItem(value: value, child: Text(value)))
-            .toList(),
-        onChanged: (value) => setState(() => _gotraOne = value),
-      ),
-      const SizedBox(height: 14),
-      DropdownButtonFormField<String>(
-        initialValue: _gotraTwo,
-        decoration: InputDecoration(labelText: context.tr('gotra_two')),
-        items: _gotras
-            .map((value) => DropdownMenuItem(value: value, child: Text(value)))
-            .toList(),
-        onChanged: (value) => setState(() => _gotraTwo = value),
-      ),
-      const SizedBox(height: 16),
-      if (_gotraOne != null && _gotraTwo != null)
+      if (!_gotraConfiguration.isValid) ...[
+        const SizedBox(height: 10),
+        Text(
+          context.tr('gotra_verification_unconfigured'),
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 16),
         Card(
           child: ListTile(
-            leading: Icon(
-              _gotrasVerified
-                  ? Icons.verified_rounded
-                  : Icons.warning_amber_rounded,
-              color: _gotrasVerified ? AppColors.success : AppColors.danger,
-            ),
-            title: Text(
-              context.tr(
-                _gotrasVerified
-                    ? 'gotra_two_selected'
-                    : 'gotra_select_two_different',
-              ),
-            ),
+            leading: const Icon(Icons.warning_amber_rounded),
+            title: Text(context.tr('gotra_verification_unconfigured')),
           ),
         ),
-      if (_gotrasVerified)
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          value: _gotraAccepted,
-          onChanged: (value) async {
-            setState(() => _gotraAccepted = value ?? false);
-            if (_gotraAccepted) await _saveGotra();
-          },
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text(context.tr('accept_gotra_verification')),
+      ] else ...[
+        const SizedBox(height: 16),
+        TextField(
+          controller: _gotraFirst,
+          decoration: InputDecoration(
+            labelText: _gotraConfiguration.firstInputLabel,
+          ),
+          onChanged: (_) => setState(() => _gotraAccepted = false),
         ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _gotraSecond,
+          decoration: InputDecoration(
+            labelText: _gotraConfiguration.secondInputLabel,
+          ),
+          onChanged: (_) => setState(() => _gotraAccepted = false),
+        ),
+        const SizedBox(height: 12),
+        if (_gotraFirst.text.isNotEmpty && _gotraSecond.text.isNotEmpty)
+          Text(
+            context.tr(
+              _gotrasVerified ? 'gotra_system_verified' : 'gotra_not_verified',
+            ),
+          ),
+        if (_gotrasVerified)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _gotraAccepted,
+            onChanged: (value) =>
+                setState(() => _gotraAccepted = value ?? false),
+            title: Text(context.tr('accept_gotra_verification')),
+          ),
+      ],
     ],
   );
 

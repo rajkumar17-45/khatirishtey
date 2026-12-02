@@ -1,4 +1,5 @@
 import '../../../core/services/api_client.dart';
+import '../../../core/services/api_exception.dart';
 
 abstract class RegistrationRepository {
   Future<Map<String, dynamic>> createProfile(Map<String, dynamic> profile);
@@ -38,23 +39,17 @@ class StaticRegistrationRepository implements RegistrationRepository {
   @override
   Future<Map<String, dynamic>> createProfile(
     Map<String, dynamic> profile,
-  ) async {
-    final category = (profile['category'] ?? 'E').toString().toUpperCase();
-    final sequence = DateTime.now().millisecondsSinceEpoch.toString().substring(
-      7,
-    );
-    return {
-      'id': 'static-profile',
-      'registrationCode': '$category-$sequence',
-      'membershipEnd': DateTime.now()
-          .add(const Duration(days: 365))
-          .toIso8601String(),
-    };
-  }
+  ) async => throw const ApiException(
+    'Registration service is unavailable in static-data mode.',
+  );
 
   @override
   Future<Map<String, dynamic>> createPayment({
     required int amount,
     required String currency,
-  }) async => {'id': 'static-payment', 'status': 'paid'};
+  }) async {
+    throw const ApiException(
+      'Payment integration is unavailable in static-data mode.',
+    );
+  }
 }

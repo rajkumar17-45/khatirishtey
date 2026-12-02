@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../app/localization/localization_extension.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_state_widgets.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../data/profile_repository.dart';
 import '../domain/profile_models.dart';
@@ -90,10 +91,15 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         future: _profile,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppLoading();
           }
           if (snapshot.hasError) {
-            return Center(child: Text(context.tr('profile_load_failed')));
+            return AppErrorState(
+              message: context.tr('profile_load_failed'),
+              onRetry: () => setState(
+                () => _profile = context.read<ProfileRepository>().getProfile(),
+              ),
+            );
           }
           _fill(snapshot.data!);
           final editAt = snapshot.data!.profileEditAt;

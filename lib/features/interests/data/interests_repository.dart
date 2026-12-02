@@ -1,6 +1,8 @@
 import '../../../core/services/api_client.dart';
+import '../../static_data/data/static_data_store.dart';
 
 abstract class InterestsRepository {
+  bool get isAvailable;
   Future<List<Map<String, dynamic>>> getInterests();
   Future<Map<String, dynamic>> sendInterest(String receiverId);
   Future<Map<String, dynamic>> respond(String interestId, String status);
@@ -9,6 +11,9 @@ abstract class InterestsRepository {
 class ApiInterestsRepository implements InterestsRepository {
   ApiInterestsRepository(this.api);
   final ApiClient api;
+
+  @override
+  bool get isAvailable => api.isConfigured;
 
   @override
   Future<List<Map<String, dynamic>>> getInterests() async {
@@ -40,15 +45,19 @@ class ApiInterestsRepository implements InterestsRepository {
 class StaticInterestsRepository implements InterestsRepository {
   const StaticInterestsRepository();
   @override
-  Future<List<Map<String, dynamic>>> getInterests() async => const [];
+  bool get isAvailable => true;
   @override
-  Future<Map<String, dynamic>> sendInterest(String receiverId) async => {
-    'id': 'static-interest',
-    'status': 'pending',
-  };
+  Future<List<Map<String, dynamic>>> getInterests() async =>
+      StaticDataStore.instance.interests;
+  @override
+  Future<Map<String, dynamic>> sendInterest(String receiverId) async =>
+      StaticDataStore.instance.sendInterest(
+        receiverId,
+        receiverName: receiverId,
+      );
   @override
   Future<Map<String, dynamic>> respond(
     String interestId,
     String status,
-  ) async => {'id': interestId, 'status': status};
+  ) async => StaticDataStore.instance.respond(interestId, status);
 }
