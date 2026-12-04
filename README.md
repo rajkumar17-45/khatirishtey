@@ -14,10 +14,11 @@ Provide the configured backend URL and approved fee through `API_BASE_URL` and
 closed until configured. No example host or fee is listed because neither is
 available in this project.
 
-Static sample data is opt-in for local UI development:
+Static/demo repositories are enabled by default so the app can be explored without a backend:
 
 ```sh
-flutter run --dart-define=USE_STATIC_DATA=true
+flutter run
+flutter run --dart-define=USE_STATIC_DATA=false  # production/API mode
 ```
 
 Static mode provides local-only demo login. Use the displayed development OTP

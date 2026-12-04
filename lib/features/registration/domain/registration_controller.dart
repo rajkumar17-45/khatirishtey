@@ -7,16 +7,18 @@ class RegistrationController extends ChangeNotifier {
   RegistrationController({
     this.locationMasterData = LocationMasterData.empty,
     this.ageConfiguration,
+    this.allowOfflineDemo = false,
   });
 
   final LocationMasterData locationMasterData;
   final RegistrationAgeConfiguration? ageConfiguration;
+  final bool allowOfflineDemo;
   final formKey = GlobalKey<FormState>();
 
   int step = 0;
 
   // Common
-  String? maritalStatus; // 'engagement' | 'remarriage'
+  String? maritalStatus; // 'engagement' | 'remarriage' | 'natara'
   String? gender;
   String? manglik;
   String? state;
@@ -38,6 +40,7 @@ class RegistrationController extends ChangeNotifier {
   // Text controllers
   final name = TextEditingController();
   final fatherName = TextEditingController();
+  final motherName = TextEditingController();
   final grandfatherName = TextEditingController();
   final address = TextEditingController();
   final pinCode = TextEditingController();
@@ -62,9 +65,12 @@ class RegistrationController extends ChangeNotifier {
 
   bool get isEngagement => maritalStatus == 'engagement';
   bool get isRemarriage => maritalStatus == 'remarriage';
+  bool get isNatara => maritalStatus == 'natara';
+  bool get isRemarriageOrNatara => isRemarriage || isNatara;
 
   bool get isAdult {
     if (birthDate == null) return false;
+    if (allowOfflineDemo) return true;
     return MatchingRules.isRegistrationAgeValid(
       birthDate!,
       configuration: ageConfiguration,
@@ -106,6 +112,8 @@ class RegistrationController extends ChangeNotifier {
         stepErrorKey = 'marital_status_error';
       } else if (gender == null) {
         stepErrorKey = 'gender_error';
+      } else if (manglik == null) {
+        stepErrorKey = 'manglik_error';
       }
     } else if (step == 1) {
       // With no approved master data, keep the form navigable so users can
@@ -123,7 +131,11 @@ class RegistrationController extends ChangeNotifier {
     } else if (step == 2) {
       if (birthDate == null) {
         stepErrorKey = 'birth_date_error';
-      } else if (ageConfiguration?.isValid == true && !isAdult) {
+      } else if (!allowOfflineDemo && ageConfiguration?.isValid != true) {
+        birthDateErrorKey = 'registration_configuration_unavailable';
+        birthDateError = birthDateErrorKey;
+        stepErrorKey = birthDateErrorKey;
+      } else if (!isAdult) {
         birthDateErrorKey = 'adult_error';
         birthDateError = birthDateErrorKey;
         stepErrorKey = birthDateErrorKey;
@@ -135,6 +147,12 @@ class RegistrationController extends ChangeNotifier {
         stepErrorKey = 'height_feet_error';
       } else if (heightInches == null) {
         stepErrorKey = 'height_inches_error';
+      }
+    } else if (step == 4) {
+      if (!allowOfflineDemo && ageConfiguration?.isValid != true) {
+        stepErrorKey = 'registration_configuration_unavailable';
+      } else if (!allowOfflineDemo && !locationMasterData.isConfigured) {
+        stepErrorKey = 'location_data_unconfigured';
       }
     }
 
@@ -256,6 +274,7 @@ class RegistrationController extends ChangeNotifier {
     'manglik': manglik,
     'name': name.text,
     'fatherName': fatherName.text,
+    'motherName': motherName.text,
     'grandfatherName': grandfatherName.text,
     'address': address.text,
     'villageTownColony': villageTownColony,
@@ -297,6 +316,7 @@ class RegistrationController extends ChangeNotifier {
     for (final c in [
       name,
       fatherName,
+      motherName,
       grandfatherName,
       address,
       pinCode,

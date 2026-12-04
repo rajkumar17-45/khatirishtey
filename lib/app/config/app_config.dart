@@ -21,6 +21,8 @@ class AppConfig {
   static const useStaticData = bool.fromEnvironment(
     'USE_STATIC_DATA',
     defaultValue: true,
-
   );
+
+  static bool get useOfflineRepositories =>
+      useStaticData || apiBaseUrl.trim().isEmpty;
 }

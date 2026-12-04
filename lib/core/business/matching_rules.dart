@@ -251,9 +251,13 @@ class MatchingRules {
       if (left.toLowerCase() != right.toLowerCase()) return false;
     }
 
-    final viewerIsRemarriage = maritalStatus.toLowerCase() == 'remarriage';
-    final candidateIsRemarriage =
-        candidateMaritalStatus.toLowerCase() == 'remarriage';
+    bool isRemarriageOrNatara(String status) {
+      final normalized = status.toLowerCase().trim();
+      return normalized == 'remarriage' || normalized == 'natara';
+    }
+
+    final viewerIsRemarriage = isRemarriageOrNatara(maritalStatus);
+    final candidateIsRemarriage = isRemarriageOrNatara(candidateMaritalStatus);
     final isRemarriage = switch (rules.remarriageActivation!) {
       RemarriageActivation.viewerOnly => viewerIsRemarriage,
       RemarriageActivation.candidateOnly => candidateIsRemarriage,

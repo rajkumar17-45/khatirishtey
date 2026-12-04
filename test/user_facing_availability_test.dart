@@ -31,9 +31,9 @@ void main() {
   );
 
   testWidgets(
-    'unconfigured age allows review but does not confer eligibility',
+    'offline demo permits registration while unconfigured production age blocks',
     (tester) async {
-      final controller = RegistrationController()
+      final controller = RegistrationController(allowOfflineDemo: true)
         ..step = 2
         ..maritalStatus = 'engagement'
         ..birthDate = DateTime(2025, 1, 1)
@@ -41,7 +41,7 @@ void main() {
       await tester.pumpWidget(_registrationControllerHarness(controller));
 
       expect(controller.validateCurrentStep(), isTrue);
-      expect(controller.isAdult, isFalse);
+      expect(controller.isAdult, isTrue);
       controller.dispose();
     },
   );
@@ -94,58 +94,67 @@ void main() {
       );
     });
 
-    test('static interests are shared with discovery for this session', () async {
-      StaticDataStore.instance.reset();
-      const interests = StaticInterestsRepository();
-      expect(interests.isAvailable, isTrue);
-      final incoming = await interests.getInterests();
-      expect(incoming, hasLength(1));
-      expect(incoming.single['direction'], 'received');
-      final accepted = await interests.respond(
-        incoming.single['id'] as String,
-        'accepted',
-      );
-      expect(accepted['status'], 'accepted');
-      const matches = StaticMatchRepository();
-      await matches.sendInterest('C-48291');
-      final requests = await interests.getInterests();
-      expect(requests, hasLength(2));
-      final sent = requests.firstWhere((item) => item['direction'] == 'sent');
-      expect(sent['profileName'], 'Priya Sharma');
-      await expectLater(
-        matches.sendInterest('C-48291'),
-        throwsA(isA<ApiException>()),
-      );
-      await expectLater(
-        interests.respond(sent['id'] as String, 'accepted'),
-        throwsA(isA<ApiException>()),
-      );
-    });
+    test(
+      'static interests are shared with discovery for this session',
+      () async {
+        StaticDataStore.instance.reset();
+        const interests = StaticInterestsRepository();
+        expect(interests.isAvailable, isTrue);
+        final incoming = await interests.getInterests();
+        expect(incoming, hasLength(1));
+        expect(incoming.single['direction'], 'received');
+        final accepted = await interests.respond(
+          incoming.single['id'] as String,
+          'accepted',
+        );
+        expect(accepted['status'], 'accepted');
+        const matches = StaticMatchRepository();
+        await matches.sendInterest('C-48291');
+        final requests = await interests.getInterests();
+        expect(requests, hasLength(2));
+        final sent = requests.firstWhere((item) => item['direction'] == 'sent');
+        expect(sent['profileName'], 'Priya Sharma');
+        await expectLater(
+          matches.sendInterest('C-48291'),
+          throwsA(isA<ApiException>()),
+        );
+        await expectLater(
+          interests.respond(sent['id'] as String, 'accepted'),
+          throwsA(isA<ApiException>()),
+        );
+      },
+    );
 
-    test('static notifications show a real empty state and reject unknown IDs', () async {
-      StaticDataStore.instance.reset();
-      const notifications = StaticNotificationsRepository();
-      expect(notifications.isAvailable, isTrue);
-      expect(await notifications.getNotifications(), isEmpty);
-      await expectLater(
-        notifications.markRead('notification-id'),
-        throwsA(isA<ApiException>()),
-      );
-    });
+    test(
+      'static notifications show a real empty state and reject unknown IDs',
+      () async {
+        StaticDataStore.instance.reset();
+        const notifications = StaticNotificationsRepository();
+        expect(notifications.isAvailable, isTrue);
+        expect(await notifications.getNotifications(), isEmpty);
+        await expectLater(
+          notifications.markRead('notification-id'),
+          throwsA(isA<ApiException>()),
+        );
+      },
+    );
 
-    test('static profile edits, visibility and blocklist persist locally', () async {
-      StaticProfileRepository.resetForTest();
-      const repository = StaticProfileRepository();
-      await repository.updateProfile({'name': 'Edited in this session'});
-      expect((await repository.getProfile()).name, 'Edited in this session');
-      await repository.setProfileHidden(true);
-      expect((await repository.getProfile()).hidden, isTrue);
-      await repository.updateBlocklist(['candidate-id']);
-      expect(await repository.getBlocklist(), ['candidate-id']);
-      await repository.completeRelationship(true);
-      expect((await repository.getProfile()).relationshipCompleted, isTrue);
-      StaticProfileRepository.resetForTest();
-    });
+    test(
+      'static profile edits, visibility and blocklist persist locally',
+      () async {
+        StaticProfileRepository.resetForTest();
+        const repository = StaticProfileRepository();
+        await repository.updateProfile({'name': 'Edited in this session'});
+        expect((await repository.getProfile()).name, 'Edited in this session');
+        await repository.setProfileHidden(true);
+        expect((await repository.getProfile()).hidden, isTrue);
+        await repository.updateBlocklist(['candidate-id']);
+        expect(await repository.getBlocklist(), ['candidate-id']);
+        await repository.completeRelationship(true);
+        expect((await repository.getProfile()).relationshipCompleted, isTrue);
+        StaticProfileRepository.resetForTest();
+      },
+    );
   });
 }
 

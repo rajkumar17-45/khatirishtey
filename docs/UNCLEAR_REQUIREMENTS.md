@@ -85,7 +85,7 @@ These items remain in `NEEDS CONFIRMATION` or `BLOCKED BY BACKEND` as reflected 
 
 ## Changes made from the available documentation
 
-- `USE_STATIC_DATA` now defaults to `false`; static/demo repositories require an explicit build flag.
+- `USE_STATIC_DATA` now defaults to `true`; static/demo repositories allow offline UI exploration and API mode requires `USE_STATIC_DATA=false`.
 - The default API URL is empty rather than `api.example.com`; API calls fail with a configuration error until an endpoint is supplied.
 - Static payment now throws an unavailable error instead of returning a fabricated paid result.
 - The payment screen requires a configured fee and a backend response with `status: paid` before showing payment success. This status contract still needs backend confirmation.
@@ -123,7 +123,7 @@ The client now presents absent integrations as unavailable/pending and does not 
 10. **Support:** Provide verified WhatsApp and email contact values; current UI does not launch guessed contacts.
 11. **Source wording:** Original handwritten scans/reference tables remain absent, so exact policy strings and business requirements cannot be compared or verified.
 
-The earlier baseline observations mentioning no-op static authentication and the unverified email action are superseded for current client behavior by `docs/REQUIREMENTS_TRACEABILITY.md`. Static sample data remains a developer-only opt-in (`USE_STATIC_DATA=true`) and is not production data.
+The earlier baseline observations mentioning no-op static authentication and the unverified email action are superseded for current client behavior by `docs/REQUIREMENTS_TRACEABILITY.md`. Static sample data is enabled by default (`USE_STATIC_DATA=true`) for offline UI exploration and is not production data.
 
 ### Verification outcome for the user-facing update
 

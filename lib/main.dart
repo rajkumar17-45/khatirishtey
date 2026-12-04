@@ -34,37 +34,37 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: ThemeController.instance),
         Provider<ApiClient>(create: (_) => ApiClient()),
         ProxyProvider<ApiClient, AuthRepository>(
-          update: (_, api, _) => AppConfig.useStaticData
+          update: (_, api, _) => AppConfig.useOfflineRepositories
               ? const StaticAuthRepository()
               : ApiAuthRepository(api),
         ),
         ProxyProvider<ApiClient, MatchRepository>(
-          update: (_, api, _) => AppConfig.useStaticData
+          update: (_, api, _) => AppConfig.useOfflineRepositories
               ? const StaticMatchRepository()
               : ApiMatchRepository(api),
         ),
         ProxyProvider<ApiClient, InterestsRepository>(
-          update: (_, api, _) => AppConfig.useStaticData
+          update: (_, api, _) => AppConfig.useOfflineRepositories
               ? const StaticInterestsRepository()
               : ApiInterestsRepository(api),
         ),
         ProxyProvider<ApiClient, NotificationsRepository>(
-          update: (_, api, _) => AppConfig.useStaticData
+          update: (_, api, _) => AppConfig.useOfflineRepositories
               ? const StaticNotificationsRepository()
               : ApiNotificationsRepository(api),
         ),
         ProxyProvider<ApiClient, ProfileRepository>(
-          update: (_, api, _) => AppConfig.useStaticData
+          update: (_, api, _) => AppConfig.useOfflineRepositories
               ? const StaticProfileRepository()
               : ApiProfileRepository(api),
         ),
         ProxyProvider<ApiClient, RegistrationRepository>(
-          update: (_, api, _) => AppConfig.useStaticData
+          update: (_, api, _) => AppConfig.useOfflineRepositories
               ? const StaticRegistrationRepository()
               : ApiRegistrationRepository(api),
         ),
         ProxyProvider<ApiClient, OnboardingRepository>(
-          update: (_, api, _) => AppConfig.useStaticData
+          update: (_, api, _) => AppConfig.useOfflineRepositories
               ? const StaticOnboardingRepository()
               : ApiOnboardingRepository(api),
         ),

@@ -13,6 +13,9 @@ import '../../features/profile/presentation/profile_edit_screen.dart';
 import '../../features/profile/presentation/blocklist_screen.dart';
 import '../../features/profile/presentation/settings_screens.dart';
 import '../../features/profile/presentation/payment_history_screen.dart';
+import '../../core/business/gotra_verification.dart';
+import '../../core/models/location_master_data.dart';
+import '../../app/config/app_config.dart';
 import '../localization/localization_extension.dart';
 
 class AppRouter {
@@ -25,7 +28,11 @@ class AppRouter {
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       GoRoute(
         path: '/registration-flow',
-        builder: (_, _) => const RegistrationFlowScreen(),
+        builder: (_, _) => RegistrationFlowScreen(
+          gotraConfiguration: AppConfig.useOfflineRepositories
+              ? const GotraVerificationConfiguration.demo()
+              : null,
+        ),
       ),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(
@@ -41,7 +48,28 @@ class AppRouter {
       ),
       GoRoute(
         path: '/registration',
-        builder: (_, _) => const RegistrationScreen(),
+        builder: (_, _) => RegistrationScreen(
+          allowOfflineDemo: AppConfig.useOfflineRepositories,
+          ageConfiguration: null,
+          locationMasterData: AppConfig.useOfflineRepositories
+              ? const LocationMasterData(
+                  states: ['Madhya Pradesh'],
+                  districtsByState: {
+                    'Madhya Pradesh': ['Indore'],
+                  },
+                  tehsilsByDistrict: {
+                    'Indore': ['Sanwer'],
+                  },
+                  citiesByDistrict: {
+                    'Indore': ['Indore', 'Sanwer'],
+                  },
+                  villagesByCity: {
+                    'Indore': ['Sanwer', 'Bherugarh'],
+                    'Sanwer': ['Sanwer'],
+                  },
+                )
+              : LocationMasterData.empty,
+        ),
       ),
       GoRoute(
         path: '/profile-edit',

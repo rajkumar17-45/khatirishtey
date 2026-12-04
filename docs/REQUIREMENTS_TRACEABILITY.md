@@ -45,8 +45,8 @@ Statuses describe the audit baseline, not an implementation claim. Existing code
 |---|---|---|
 | Product scope documented in Markdown | `README.md` | Describes the app as parent-only and intentionally without chat; discovery, interests, notifications and family/profile management are in scope. Preserve this existing product boundary unless source notes clarify otherwise. |
 | Documentation reviewed | `README.md`, `ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md`, this file, `docs/UNCLEAR_REQUIREMENTS.md` | No business requirement document or handwritten-source transcription exists in the Markdown files. The iOS asset README only explains replacing the launch image. |
-| App bootstrap and dependency wiring | `lib/main.dart` | Provider composition; repositories switch to static implementations only when `USE_STATIC_DATA=true` is explicitly supplied. |
-| Configuration and routing | `lib/app/config/app_config.dart`, `lib/app/routing/app_router.dart` | GoRouter; API URL and registration fee default to unset, static data is opt-in; routes include auth, registration, category, payment, profile, discovery details, settings, and payment history. |
+| App bootstrap and dependency wiring | `lib/main.dart` | Provider composition; static implementations are the default and `USE_STATIC_DATA=false` selects API repositories. |
+| Configuration and routing | `lib/app/config/app_config.dart`, `lib/app/routing/app_router.dart` | GoRouter; API URL and registration fee default to unset, static/demo data is enabled by default; routes include auth, registration, category, payment, profile, discovery details, settings, and payment history. |
 | Theme and localization | `lib/app/theme/*`, `lib/app/localization/*`, `assets/lang/en.json`, `assets/lang/hi.json` | Central light/dark themes and English/Hindi JSON resources exist. Completeness and exact wording against the source pages cannot be checked yet. |
 | Auth | `lib/features/auth/{data,presentation}/*` | Login, OTP, onboarding, splash screens; API and no-op static repositories. |
 | Pre-registration workflow | `lib/features/onboarding/{data,presentation}/*` | Five-step registration-flow screen remains. Gotra UI now accepts optional configuration-defined input labels and pair rules; default configuration is absent and the step remains blocked. |
@@ -163,7 +163,7 @@ No business logic or application code was changed during this phase.
 
 ## Implementation progress based on the available docs
 
-- [x] Static/mock data is opt-in (`USE_STATIC_DATA=true`) rather than the default.
+- [x] Static/mock data is enabled by default for offline use (`USE_STATIC_DATA=true`).
 - [x] Empty API endpoint configuration now fails with an explicit client configuration error; no example.com backend is implied.
 - [x] Static payment no longer returns a fabricated `paid` result.
 - [x] Payment success requires a configured nonzero fee and a `paid` response; failed/unconfirmed operations remain on the payment screen.

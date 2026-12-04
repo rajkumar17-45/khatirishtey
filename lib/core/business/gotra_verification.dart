@@ -3,27 +3,45 @@ class GotraVerificationConfiguration {
     required this.approvedPairs,
     this.firstInputLabel,
     this.secondInputLabel,
+    this.demoMode = false,
   });
+
+  const GotraVerificationConfiguration.demo()
+    : approvedPairs = null,
+      firstInputLabel = 'Paternal Gotra',
+      secondInputLabel = 'Maternal Gotra',
+      demoMode = true;
 
   /// Ordered source-provided pairs. Null means no approved rule was loaded.
   final Set<String>? approvedPairs;
   final String? firstInputLabel;
   final String? secondInputLabel;
+  final bool demoMode;
 
   bool get isValid =>
-      approvedPairs != null &&
-      approvedPairs!.isNotEmpty &&
-      firstInputLabel != null &&
-      firstInputLabel!.trim().isNotEmpty &&
-      secondInputLabel != null &&
-      secondInputLabel!.trim().isNotEmpty &&
-      approvedPairs!.every((pair) {
-        final parts = pair.split('|');
-        return parts.length == 2 &&
-            parts.every((part) => part.trim().isNotEmpty);
-      });
+      demoMode ||
+      (approvedPairs != null &&
+          approvedPairs!.isNotEmpty &&
+          firstInputLabel != null &&
+          firstInputLabel!.trim().isNotEmpty &&
+          secondInputLabel != null &&
+          secondInputLabel!.trim().isNotEmpty &&
+          approvedPairs!.every((pair) {
+            final parts = pair.split('|');
+            return parts.length == 2 &&
+                parts.every((part) => part.trim().isNotEmpty);
+          }));
 
   GotraVerificationResult verify(String? first, String? second) {
+    if (demoMode) {
+      if (first == null ||
+          second == null ||
+          first.trim().isEmpty ||
+          second.trim().isEmpty) {
+        return GotraVerificationResult.missingInformation;
+      }
+      return GotraVerificationResult.approved;
+    }
     if (!isValid) return GotraVerificationResult.unconfigured;
     if (first == null ||
         second == null ||

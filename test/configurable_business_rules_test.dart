@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatirishtey/core/business/gotra_verification.dart';
+import 'package:khatirishtey/app/config/app_config.dart';
 import 'package:khatirishtey/core/business/matching_rules.dart';
 import 'package:khatirishtey/core/constants/family_categories.dart';
 import 'package:khatirishtey/core/models/location_master_data.dart';
@@ -24,6 +25,23 @@ MatchingConfiguration matchingConfiguration({
 );
 
 void main() {
+  test('demo Gotra mode works locally without real rules', () {
+    const config = GotraVerificationConfiguration.demo();
+    expect(config.isValid, isTrue);
+    expect(
+      config.verify(null, null),
+      GotraVerificationResult.missingInformation,
+    );
+    expect(
+      config.verify('Gahlot', 'Solanki'),
+      GotraVerificationResult.approved,
+    );
+  });
+
+  test('demo/static data is enabled by default for offline app use', () {
+    expect(AppConfig.useStaticData, isTrue);
+    expect(AppConfig.useOfflineRepositories, isTrue);
+  });
   group('family category configuration', () {
     test('missing criteria remain unconfigured, with no fallback code', () {
       expect(FamilyCategories.unconfigured.criteriaFor('A'), isNull);
